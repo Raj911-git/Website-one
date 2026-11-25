@@ -1,0 +1,896 @@
+import express from 'express';
+import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createClient } from '@supabase/supabase-js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+// Enable JSON body parsing and CORS
+app.use(cors());
+app.use(express.json());
+
+// Load Supabase credentials from .env if present
+const envPath = path.resolve(__dirname, '../.env');
+let supabaseUrl = 'https://dmqoqlujyeztaqchihht.supabase.co';
+let supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRtcW9xbHVqeWV6dGFxY2hpaGh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0MzUwNDIsImV4cCI6MjExMTAxMTA0Mn0.fWwb9LLq_f0Oqowi2SsyzckECsTCX-9CrCvuLtQrtrg';
+
+if (fs.existsSync(envPath)) {
+  const envContent = fs.readFileSync(envPath, 'utf8');
+  envContent.split('\n').forEach(line => {
+    const [key, val] = line.split('=');
+    if (key?.trim() === 'VITE_SUPABASE_URL' && val?.trim()) supabaseUrl = val.trim();
+    if (key?.trim() === 'VITE_SUPABASE_ANON_KEY' && val?.trim()) supabaseAnonKey = val.trim();
+  });
+}
+
+// Initialize Supabase Client
+const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+// Local persistence storage helper (ensures zero data is ever lost)
+const dataDir = path.resolve(__dirname, 'data');
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+function saveLocalBackup(filename, item) {
+  try {
+    const filePath = path.join(dataDir, filename);
+    let list = [];
+    if (fs.existsSync(filePath)) {
+      list = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    }
+    list.unshift({ ...item, receivedAt: new Date().toISOString() });
+    fs.writeFileSync(filePath, JSON.stringify(list, null, 2));
+  } catch (err) {
+    console.error(`Local backup failed for ${filename}:`, err.message);
+  }
+}
+
+function readLocalBackup(filename) {
+  try {
+    const filePath = path.join(dataDir, filename);
+    if (fs.existsSync(filePath)) {
+      return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    }
+  } catch (err) {}
+  return [];
+}
+
+// In-memory cache to prevent accidental double-submits (within 3 seconds)
+const recentSubmits = new Set();
+function isDuplicateSubmit(key) {
+  if (recentSubmits.has(key)) return true;
+  recentSubmits.add(key);
+  setTimeout(() => recentSubmits.delete(key), 3500);
+  return false;
+}
+
+// =========================================================================
+// 1. HEALTH & STATUS ENDPOINT
+// =========================================================================
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'online',
+    service: 'Maison Aurelia Backend API',
+    supabaseConnected: Boolean(supabaseUrl && supabaseAnonKey),
+    projectUrl: supabaseUrl,
+    timestamp: new Date().toISOString()
+  });
+});
+
+// =========================================================================
+// 2. ORDERS ENDPOINT (Clean Formatted Items + Single Insert)
+// =========================================================================
+app.post('/api/orders', async (req, res) => {
+  try {
+    const orderData = req.body;
+
+    // Validate minimum requirements
+    if (!orderData.customerName || !orderData.customerPhone || !orderData.items || orderData.items.length === 0) {
+      return res.status(400).json({ error: 'Missing required order details (customer name, phone, or items).' });
+    }
+
+    const orderId = orderData.orderId || ('RK-' + Math.floor(1000 + Math.random() * 9000));
+    
+    // Prevent accidental double clicks
+    if (isDuplicateSubmit(`order_${orderId}`)) {
+      return res.status(200).json({ success: true, orderId, message: 'Duplicate order request filtered.' });
+    }
+
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    // Format items as a clean, human-readable text string so it NEVER shows JSON syntax in Supabase Table Editor
+    const itemsSummary = (orderData.items || []).map(item => {
+      const name = (item.name || item.dish || 'Special Dish').trim();
+      const qty = Number(item.quantity || item.qty || 1);
+      const price = Number(item.price || 0);
+      const total = price * qty;
+      return `${qty}x ${name} (₹${total > 0 ? total : price})`;
+    }).join(' · ');
+
+    const newOrder = {
+      id: orderId,
+      customer_name: orderData.customerName.trim(),
+      customer_phone: orderData.customerPhone.trim(),
+      customer_email: orderData.customerEmail ? orderData.customerEmail.trim() : null,
+      order_type: orderData.orderType || 'takeaway',
+      order_date: orderData.orderDate || 'Today',
+      order_time: orderData.orderTime || now,
+      arrival_time: orderData.arrivalTime || 'Within 30 minutes',
+      items: itemsSummary || 'No items listed',
+      subtotal: Number(orderData.subtotal || 0),
+      discount: Number(orderData.discountAmount || 0),
+      gst: Number(orderData.gst || 0),
+      grand_total: Number(orderData.grandTotal || 0),
+      payment_method: orderData.paymentMethod || 'counter',
+      special_instructions: orderData.specialInstructions ? orderData.specialInstructions.trim() : null,
+      status: orderData.status || 'Preparing in Kitchen'
+    };
+
+    // Save immediate local backup
+    saveLocalBackup('orders.json', newOrder);
+
+    // Sync to Supabase (ONLY ONCE)
+    const { data, error } = await supabase
+      .from('orders')
+      .insert([newOrder])
+      .select()
+      .single();
+
+    if (error) {
+      console.warn('⚠️ [Supabase] Orders notice:', error.message);
+      return res.status(200).json({
+        success: true,
+        orderId,
+        order: newOrder,
+        syncedToSupabase: false,
+        message: 'Order recorded safely into local backup.'
+      });
+    }
+
+    console.log(`✅ [Supabase] Order #${orderId} saved into Supabase:`, newOrder.customer_name);
+    return res.status(200).json({
+      success: true,
+      orderId,
+      order: data || newOrder,
+      syncedToSupabase: true
+    });
+
+  } catch (err) {
+    console.error('Error handling order:', err);
+    res.status(500).json({ error: 'Internal server error processing order.' });
+  }
+});
+
+// Persistent status registry file paths
+const statusMapPath = path.join(dataDir, 'order_statuses.json');
+const resStatusMapPath = path.join(dataDir, 'reservation_statuses.json');
+const deletedOrdersPath = path.join(dataDir, 'deleted_orders.json');
+const deletedResPath = path.join(dataDir, 'deleted_reservations.json');
+
+function getStatusMap() {
+  try {
+    if (fs.existsSync(statusMapPath)) return JSON.parse(fs.readFileSync(statusMapPath, 'utf8'));
+  } catch (e) {}
+  return {};
+}
+
+function saveStatusMap(id, status) {
+  try {
+    const map = getStatusMap();
+    map[String(id)] = status;
+    fs.writeFileSync(statusMapPath, JSON.stringify(map, null, 2));
+  } catch (e) {}
+}
+
+function getResStatusMap() {
+  try {
+    if (fs.existsSync(resStatusMapPath)) return JSON.parse(fs.readFileSync(resStatusMapPath, 'utf8'));
+  } catch (e) {}
+  return {};
+}
+
+function saveResStatusMap(id, status) {
+  try {
+    const map = getResStatusMap();
+    map[String(id)] = status;
+    fs.writeFileSync(resStatusMapPath, JSON.stringify(map, null, 2));
+  } catch (e) {}
+}
+
+function getDeletedOrders() {
+  try {
+    if (fs.existsSync(deletedOrdersPath)) return JSON.parse(fs.readFileSync(deletedOrdersPath, 'utf8'));
+  } catch(e) {}
+  return [];
+}
+
+function addDeletedOrder(id) {
+  try {
+    const list = getDeletedOrders();
+    const idStr = String(id);
+    if (!list.includes(idStr)) {
+      list.push(idStr);
+      fs.writeFileSync(deletedOrdersPath, JSON.stringify(list, null, 2));
+    }
+  } catch(e) {}
+}
+
+function getDeletedRes() {
+  try {
+    if (fs.existsSync(deletedResPath)) return JSON.parse(fs.readFileSync(deletedResPath, 'utf8'));
+  } catch(e) {}
+  return [];
+}
+
+function addDeletedRes(id) {
+  try {
+    const list = getDeletedRes();
+    const idStr = String(id);
+    if (!list.includes(idStr)) {
+      list.push(idStr);
+      fs.writeFileSync(deletedResPath, JSON.stringify(list, null, 2));
+    }
+  } catch(e) {}
+}
+
+app.get('/api/orders', async (req, res) => {
+  try {
+    const statusMap = getStatusMap();
+    const deletedList = getDeletedOrders();
+    const localOrders = readLocalBackup('orders.json');
+    
+    // Index local orders by ID (filtering out deleted items)
+    const mergedMap = new Map();
+    localOrders.forEach(ord => {
+      if (ord && ord.id) {
+        const id = String(ord.id);
+        if (deletedList.includes(id)) return;
+        const effectiveStatus = statusMap[id] || ord.status || 'Pending Approval';
+        mergedMap.set(id, { ...ord, status: effectiveStatus });
+      }
+    });
+
+    // Also fetch from Supabase to capture any orders added out-of-band
+    try {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        data.forEach(supaOrd => {
+          if (supaOrd && supaOrd.id) {
+            const id = String(supaOrd.id);
+            if (deletedList.includes(id)) return;
+            // If local status map has an admin action (Approve/Decline/Ready/Complete), local ALWAYS wins!
+            const effectiveStatus = statusMap[id] || (mergedMap.has(id) ? mergedMap.get(id).status : supaOrd.status);
+            const local = mergedMap.get(id) || {};
+            mergedMap.set(id, { ...supaOrd, ...local, status: effectiveStatus });
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('⚠️ [Orders] Supabase fetch fallback to local:', e.message);
+    }
+
+    const result = Array.from(mergedMap.values());
+    // Keep local orders.json up to date
+    fs.writeFileSync(path.join(dataDir, 'orders.json'), JSON.stringify(result, null, 2));
+    return res.json(result);
+  } catch (err) {
+    console.error('Error fetching orders:', err);
+    res.json(readLocalBackup('orders.json'));
+  }
+});
+
+// =========================================================================
+// 3. TABLE RESERVATIONS ENDPOINT (Deduplication + Clean Formatting)
+// =========================================================================
+app.post('/api/reservations', async (req, res) => {
+  try {
+    const { guestName, guestPhone, reservationDate, timeSlot, partySize, seatingArea, occasion, specialRequests, tableId, tableName } = req.body;
+
+    if (!guestName || !guestPhone) {
+      return res.status(400).json({ error: 'Guest name and phone number are required.' });
+    }
+
+    // Deduplication key: same guest phone + date + timeSlot within 3 seconds
+    const dedupeKey = `res_${guestPhone.trim()}_${reservationDate}_${timeSlot}`;
+    if (isDuplicateSubmit(dedupeKey)) {
+      console.log('⚠️ [Deduplication] Filtered out duplicate reservation call for:', guestName);
+      return res.status(200).json({ success: true, message: 'Reservation already recorded.' });
+    }
+
+    // Clean, human-readable special requests text (stripping any residual code brackets)
+    let cleanNotes = specialRequests ? specialRequests.replace(/\[Casual Dinner\]\s*/gi, '').trim() : '';
+    const cleanRequests = [
+      tableId ? `Assigned: Table ${tableId} (${tableName || tableId})` : '',
+      occasion && occasion !== 'Casual Dinner' ? `Occasion: ${occasion}` : '',
+      cleanNotes
+    ].filter(Boolean).join(' · ') || null;
+
+    const newReservation = {
+      id: 'RES-' + Math.floor(1000 + Math.random() * 9000),
+      guest_name: guestName.trim(),
+      guest_phone: guestPhone.trim(),
+      reservation_date: reservationDate || new Date().toISOString().split('T')[0],
+      time_slot: timeSlot || '07:30 PM',
+      party_size: partySize || '2 Guests',
+      seating_area: seatingArea || 'Indoor Fine Dining',
+      table_id: tableId || null,
+      table_name: tableName || null,
+      special_requests: cleanRequests,
+      status: req.body.status || 'Pending Approval'
+    };
+
+    saveLocalBackup('reservations.json', newReservation);
+
+    // If specific table was reserved, update tables.json
+    if (tableId && fs.existsSync(tablesPath)) {
+      try {
+        let tables = JSON.parse(fs.readFileSync(tablesPath, 'utf8'));
+        tables = tables.map(t => {
+          if (t.id === tableId) {
+            return { ...t, status: 'reserved', currentGuest: `${guestName.trim()} (${partySize || '2 Guests'})` };
+          }
+          return t;
+        });
+        fs.writeFileSync(tablesPath, JSON.stringify(tables, null, 2));
+      } catch (err) {
+        console.warn('Failed to update table status on reservation:', err);
+      }
+    }
+
+    // Sync to Supabase (ONLY ONCE)
+    const { data, error } = await supabase
+      .from('reservations')
+      .insert([newReservation])
+      .select()
+      .single();
+
+    if (error) {
+      console.warn('⚠️ [Supabase] Reservations notice:', error.message);
+      return res.status(200).json({
+        success: true,
+        reservation: newReservation,
+        syncedToSupabase: false,
+        message: 'Reservation recorded safely into local backup.'
+      });
+    }
+
+    console.log(`✅ [Supabase] Single reservation saved for: ${guestName} (${timeSlot})`);
+    res.status(200).json({
+      success: true,
+      reservation: data || newReservation,
+      syncedToSupabase: true
+    });
+
+  } catch (err) {
+    console.error('Error in reservation:', err);
+    res.status(500).json({ error: 'Failed to process table reservation.' });
+  }
+});
+
+app.get('/api/reservations', async (req, res) => {
+  try {
+    const resStatusMap = getResStatusMap();
+    const deletedList = getDeletedRes();
+    const localRes = readLocalBackup('reservations.json');
+    const mergedMap = new Map();
+
+    localRes.forEach((r, idx) => {
+      if (!r) return;
+      const assignedId = r.id || `RES-${1000 + idx}`;
+      const idStr = String(assignedId);
+      const phoneKey = r.guest_phone ? `${r.guest_phone}_${r.reservation_date || ''}_${r.time_slot || ''}` : '';
+
+      if (
+        deletedList.includes(idStr) || 
+        (r.id && deletedList.includes(String(r.id))) ||
+        (phoneKey && deletedList.includes(phoneKey))
+      ) {
+        return;
+      }
+
+      const effectiveStatus = resStatusMap[idStr] || (phoneKey && resStatusMap[phoneKey]) || r.status || 'Pending Approval';
+      mergedMap.set(idStr, { ...r, id: assignedId, status: effectiveStatus });
+    });
+
+    try {
+      const { data, error } = await supabase
+        .from('reservations')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        data.forEach(supaR => {
+          if (!supaR || !supaR.id) return;
+          const idStr = String(supaR.id);
+          const phoneKey = supaR.guest_phone ? `${supaR.guest_phone}_${supaR.reservation_date || ''}_${supaR.time_slot || ''}` : '';
+
+          if (
+            deletedList.includes(idStr) || 
+            (phoneKey && deletedList.includes(phoneKey))
+          ) {
+            return;
+          }
+
+          const effectiveStatus = resStatusMap[idStr] || (phoneKey && resStatusMap[phoneKey]) || (mergedMap.has(idStr) ? mergedMap.get(idStr).status : supaR.status);
+          const local = mergedMap.get(idStr) || {};
+          mergedMap.set(idStr, { ...supaR, ...local, id: idStr, status: effectiveStatus });
+        });
+      }
+    } catch (e) {}
+
+    const result = Array.from(mergedMap.values());
+    fs.writeFileSync(path.join(dataDir, 'reservations.json'), JSON.stringify(result, null, 2));
+    return res.json(result);
+  } catch (err) {
+    res.json(readLocalBackup('reservations.json'));
+  }
+});
+
+// =========================================================================
+// ADMIN ENDPOINTS (Approval, Status Progress, and Sold Out Toggle)
+// =========================================================================
+app.post('/api/orders/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    if (!status) return res.status(400).json({ error: 'Status is required.' });
+
+    // 1. Save in dedicated status registry so it NEVER reverts
+    saveStatusMap(id, status);
+
+    // 2. Update orders.json
+    const ordersPath = path.join(dataDir, 'orders.json');
+    let ordersList = readLocalBackup('orders.json');
+    let updatedOrder = null;
+    let found = false;
+
+    ordersList = ordersList.map(ord => {
+      if (String(ord.id) === String(id)) {
+        found = true;
+        updatedOrder = { ...ord, status, updatedAt: new Date().toISOString() };
+        return updatedOrder;
+      }
+      return ord;
+    });
+
+    if (!found) {
+      updatedOrder = { id, status, updatedAt: new Date().toISOString() };
+      ordersList.unshift(updatedOrder);
+    }
+    fs.writeFileSync(ordersPath, JSON.stringify(ordersList, null, 2));
+
+    // 3. Attempt Supabase update
+    try {
+      await supabase.from('orders').update({ status }).eq('id', id);
+    } catch(e) {}
+
+    console.log(`✅ [Admin] Order #${id} status permanently set to: "${status}"`);
+    res.json({ success: true, id, status, order: updatedOrder });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update order status.' });
+  }
+});
+
+app.post('/api/reservations/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    if (!status) return res.status(400).json({ error: 'Status is required.' });
+
+    // 1. Save in dedicated status registry
+    saveResStatusMap(id, status);
+
+    // 2. Update reservations.json
+    const resPath = path.join(dataDir, 'reservations.json');
+    let resList = readLocalBackup('reservations.json');
+    let updatedRes = null;
+    let found = false;
+
+    resList = resList.map((item, idx) => {
+      if (String(item.id || idx) === String(id) || item.guest_phone === id) {
+        found = true;
+        updatedRes = { ...item, status, updatedAt: new Date().toISOString() };
+        return updatedRes;
+      }
+      return item;
+    });
+
+    if (!found) {
+      updatedRes = { id, status, updatedAt: new Date().toISOString() };
+      resList.unshift(updatedRes);
+    }
+    fs.writeFileSync(resPath, JSON.stringify(resList, null, 2));
+
+    try {
+      await supabase.from('reservations').update({ status }).eq('id', id);
+    } catch(e) {}
+
+    console.log(`✅ [Admin] Reservation #${id} status permanently set to: "${status}"`);
+    res.json({ success: true, id, status, reservation: updatedRes });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update reservation status.' });
+  }
+});
+
+// =========================================================================
+// DELETION & HISTORY CLEANUP ENDPOINTS (Admin & Customer)
+// =========================================================================
+
+// Delete an Order
+app.delete('/api/orders/:id', async (req, res) => {
+  return handleOrderDelete(req, res);
+});
+app.post('/api/orders/:id/delete', async (req, res) => {
+  return handleOrderDelete(req, res);
+});
+
+async function handleOrderDelete(req, res) {
+  try {
+    const { id } = req.params;
+    const idStr = String(id);
+    addDeletedOrder(idStr);
+
+    // 1. Remove from orders.json
+    const ordersPath = path.join(dataDir, 'orders.json');
+    let ordersList = readLocalBackup('orders.json');
+    ordersList = ordersList.filter(o => String(o.id) !== idStr);
+    fs.writeFileSync(ordersPath, JSON.stringify(ordersList, null, 2));
+
+    // 2. Remove from order_statuses.json if present
+    try {
+      const statusMap = getStatusMap();
+      delete statusMap[idStr];
+      fs.writeFileSync(statusMapPath, JSON.stringify(statusMap, null, 2));
+    } catch(e) {}
+
+    // 3. Remove from Supabase
+    try {
+      await supabase.from('orders').delete().eq('id', idStr);
+    } catch(e) {}
+
+    console.log(`🗑️ [Delete] Order #${idStr} permanently deleted from records.`);
+    res.json({ success: true, id: idStr, message: `Order #${idStr} deleted successfully.` });
+  } catch(err) {
+    res.status(500).json({ error: 'Failed to delete order.' });
+  }
+}
+
+// Clear all completed/declined orders
+app.post('/api/orders/clear-completed', async (req, res) => {
+  try {
+    const ordersPath = path.join(dataDir, 'orders.json');
+    let ordersList = readLocalBackup('orders.json');
+    const toDeleteIds = [];
+
+    ordersList.forEach(o => {
+      const s = (o.status || '').toLowerCase();
+      if (s.includes('completed') || s.includes('served') || s.includes('decline') || s.includes('cancel')) {
+        if (o.id) toDeleteIds.push(String(o.id));
+      }
+    });
+
+    toDeleteIds.forEach(id => addDeletedOrder(id));
+    ordersList = ordersList.filter(o => !toDeleteIds.includes(String(o.id)));
+    fs.writeFileSync(ordersPath, JSON.stringify(ordersList, null, 2));
+
+    for (const id of toDeleteIds) {
+      try { await supabase.from('orders').delete().eq('id', id); } catch(e) {}
+    }
+
+    console.log(`🗑️ [Clear] Removed ${toDeleteIds.length} completed/declined orders.`);
+    res.json({ success: true, count: toDeleteIds.length, deletedIds: toDeleteIds });
+  } catch(err) {
+    res.status(500).json({ error: 'Failed to clear completed orders.' });
+  }
+});
+
+// Delete a Reservation
+app.delete('/api/reservations/:id', async (req, res) => {
+  return handleResDelete(req, res);
+});
+app.post('/api/reservations/:id/delete', async (req, res) => {
+  return handleResDelete(req, res);
+});
+
+async function handleResDelete(req, res) {
+  try {
+    const { id } = req.params;
+    const idStr = String(id);
+    const body = req.body || {};
+    const { guestPhone, reservationDate, timeSlot, tableId } = body;
+
+    addDeletedRes(idStr);
+
+    const resPath = path.join(dataDir, 'reservations.json');
+    let resList = readLocalBackup('reservations.json');
+    
+    // Find target reservation across multiple match strategies
+    const targetIdx = resList.findIndex((r, idx) => {
+      if (r.id && String(r.id) === idStr) return true;
+      if (String(idx) === idStr) return true;
+      if (idStr === `RES-${1000 + idx}`) return true;
+      if (guestPhone && r.guest_phone === guestPhone) {
+        if (!timeSlot || r.time_slot === timeSlot) return true;
+      }
+      return false;
+    });
+
+    let targetRes = targetIdx !== -1 ? resList[targetIdx] : null;
+
+    if (targetRes) {
+      if (targetRes.id) addDeletedRes(String(targetRes.id));
+      if (targetRes.guest_phone) {
+        addDeletedRes(`${targetRes.guest_phone}_${targetRes.reservation_date || ''}_${targetRes.time_slot || ''}`);
+      }
+
+      // Free table if holding one
+      const tblId = targetRes.table_id || targetRes.tableId || tableId;
+      if (tblId && fs.existsSync(tablesPath)) {
+        try {
+          let tables = JSON.parse(fs.readFileSync(tablesPath, 'utf8'));
+          tables = tables.map(t => {
+            if (t.id === tblId) return { ...t, status: 'available', currentGuest: null };
+            return t;
+          });
+          fs.writeFileSync(tablesPath, JSON.stringify(tables, null, 2));
+        } catch(e) {}
+      }
+
+      resList.splice(targetIdx, 1);
+    } else {
+      resList = resList.filter((r, idx) => {
+        if (r.id && String(r.id) === idStr) return false;
+        if (idStr === `RES-${1000 + idx}`) return false;
+        if (guestPhone && r.guest_phone === guestPhone) return false;
+        return true;
+      });
+    }
+
+    fs.writeFileSync(resPath, JSON.stringify(resList, null, 2));
+
+    if (guestPhone) {
+      addDeletedRes(`${guestPhone}_${reservationDate || ''}_${timeSlot || ''}`);
+    }
+
+    // 2. Remove from reservation_statuses.json if present
+    try {
+      const map = getResStatusMap();
+      delete map[idStr];
+      if (targetRes && targetRes.id) delete map[String(targetRes.id)];
+      fs.writeFileSync(resStatusMapPath, JSON.stringify(map, null, 2));
+    } catch(e) {}
+
+    // 3. Remove from Supabase
+    try {
+      if (targetRes && targetRes.id && typeof targetRes.id === 'number') {
+        await supabase.from('reservations').delete().eq('id', targetRes.id);
+      } else if (guestPhone) {
+        await supabase.from('reservations').delete().eq('guest_phone', guestPhone);
+      } else {
+        await supabase.from('reservations').delete().eq('id', idStr);
+      }
+    } catch(e) {}
+
+    console.log(`🗑️ [Delete] Reservation #${idStr} permanently deleted from records.`);
+    return res.json({ success: true, id: idStr, message: `Reservation #${idStr} deleted successfully.` });
+  } catch(err) {
+    console.error('Error deleting reservation:', err);
+    res.status(500).json({ error: 'Failed to delete reservation.' });
+  }
+}
+
+// Clear all seated/completed/declined reservations
+app.post('/api/reservations/clear-completed', async (req, res) => {
+  try {
+    const resPath = path.join(dataDir, 'reservations.json');
+    let resList = readLocalBackup('reservations.json');
+    const toDeleteIds = [];
+
+    resList.forEach((r, idx) => {
+      const s = (r.status || '').toLowerCase();
+      if (s.includes('completed') || s.includes('seated') || s.includes('decline') || s.includes('cancel')) {
+        const id = String(r.id || idx);
+        toDeleteIds.push(id);
+      }
+    });
+
+    toDeleteIds.forEach(id => addDeletedRes(id));
+    resList = resList.filter((r, idx) => !toDeleteIds.includes(String(r.id || idx)));
+    fs.writeFileSync(resPath, JSON.stringify(resList, null, 2));
+
+    for (const id of toDeleteIds) {
+      try { await supabase.from('reservations').delete().eq('id', id); } catch(e) {}
+    }
+
+    console.log(`🗑️ [Clear] Removed ${toDeleteIds.length} completed/declined reservations.`);
+    res.json({ success: true, count: toDeleteIds.length, deletedIds: toDeleteIds });
+  } catch(err) {
+    res.status(500).json({ error: 'Failed to clear completed reservations.' });
+  }
+});
+
+const soldOutPath = path.join(dataDir, 'sold_out.json');
+app.get('/api/menu/sold-out', (req, res) => {
+  try {
+    if (fs.existsSync(soldOutPath)) {
+      return res.json(JSON.parse(fs.readFileSync(soldOutPath, 'utf8')));
+    }
+  } catch(e) {}
+  res.json([]);
+});
+
+app.post('/api/menu/toggle-sold-out', (req, res) => {
+  try {
+    const { dishId, isSoldOut } = req.body;
+    let list = [];
+    if (fs.existsSync(soldOutPath)) {
+      list = JSON.parse(fs.readFileSync(soldOutPath, 'utf8'));
+    }
+    if (isSoldOut) {
+      if (!list.includes(dishId)) list.push(dishId);
+    } else {
+      list = list.filter(id => id !== dishId);
+    }
+    fs.writeFileSync(soldOutPath, JSON.stringify(list, null, 2));
+    console.log(`✅ [Admin] Dish #${dishId} sold-out status: ${isSoldOut}`);
+    res.json({ success: true, soldOutIds: list });
+  } catch(e) {
+    res.status(500).json({ error: 'Failed to toggle dish availability' });
+  }
+});
+
+// =========================================================================
+// TABLE & SEATING INVENTORY ENDPOINTS
+// =========================================================================
+const tablesPath = path.join(dataDir, 'tables.json');
+app.get('/api/tables', (req, res) => {
+  try {
+    if (fs.existsSync(tablesPath)) {
+      return res.json(JSON.parse(fs.readFileSync(tablesPath, 'utf8')));
+    }
+  } catch(e) {}
+  res.json([]);
+});
+
+app.post('/api/tables/status', (req, res) => {
+  try {
+    const { tableId, status, currentGuest } = req.body;
+    if (!tableId || !status) {
+      return res.status(400).json({ error: 'tableId and status are required' });
+    }
+
+    let tables = [];
+    if (fs.existsSync(tablesPath)) {
+      tables = JSON.parse(fs.readFileSync(tablesPath, 'utf8'));
+    }
+
+    tables = tables.map(t => {
+      if (t.id === tableId) {
+        return {
+          ...t,
+          status,
+          currentGuest: currentGuest !== undefined ? currentGuest : (status === 'available' ? null : t.currentGuest)
+        };
+      }
+      return t;
+    });
+
+    fs.writeFileSync(tablesPath, JSON.stringify(tables, null, 2));
+    console.log(`✅ [Admin] Table ${tableId} status updated to: ${status}`);
+    res.json({ success: true, tables });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update table status' });
+  }
+});
+
+app.post('/api/tables/reset', (req, res) => {
+  try {
+    let tables = [];
+    if (fs.existsSync(tablesPath)) {
+      tables = JSON.parse(fs.readFileSync(tablesPath, 'utf8'));
+    }
+
+    tables = tables.map(t => ({
+      ...t,
+      status: 'available',
+      currentGuest: null
+    }));
+
+    fs.writeFileSync(tablesPath, JSON.stringify(tables, null, 2));
+    console.log(`✅ [Admin] All tables reset to available.`);
+    res.json({ success: true, tables });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to reset tables' });
+  }
+});
+
+// =========================================================================
+// 4. REVIEWS ENDPOINT
+// =========================================================================
+app.post('/api/reviews', async (req, res) => {
+  try {
+    const { author, rating, text, location, platform } = req.body;
+    if (!author || !text) {
+      return res.status(400).json({ error: 'Author and review text are required.' });
+    }
+
+    const newReview = {
+      author: author.trim(),
+      rating: Number(rating || 5),
+      text: text.trim(),
+      location: location || 'Verified Diner',
+      platform: platform || 'Website Review'
+    };
+
+    saveLocalBackup('reviews.json', newReview);
+
+    const { data, error } = await supabase
+      .from('reviews')
+      .insert([newReview])
+      .select()
+      .single();
+
+    if (error) {
+      return res.json({ success: true, review: newReview, syncedToSupabase: false });
+    }
+
+    console.log(`✅ [Supabase] Review by ${author} saved!`);
+    res.json({ success: true, review: data || newReview, syncedToSupabase: true });
+
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save review.' });
+  }
+});
+
+// =========================================================================
+// 5. NEWSLETTER & CONTACT ENDPOINTS
+// =========================================================================
+app.post('/api/newsletter', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ error: 'Valid email address required.' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    saveLocalBackup('newsletter.json', { email: cleanEmail });
+
+    await supabase
+      .from('newsletter_subscribers')
+      .insert([{ email: cleanEmail }]);
+
+    res.json({ success: true, message: 'Subscribed to Maison Aurelia Gastronomy Club!' });
+  } catch (e) {
+    res.json({ success: true, message: 'Subscribed locally!' });
+  }
+});
+
+app.post('/api/contact', async (req, res) => {
+  try {
+    const { name, phone, email, message } = req.body;
+    saveLocalBackup('contact.json', { name, phone, email, message });
+
+    await supabase.from('contact_inquiries').insert([{ name, phone, email, message }]);
+
+    res.json({ success: true, message: 'Thank you! Your message has been received.' });
+  } catch (e) {
+    res.json({ success: true, message: 'Message recorded!' });
+  }
+});
+
+// Start Server
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`🚀 Maison Aurelia Backend API running on http://0.0.0.0:${PORT}`);
+  console.log(`📡 Connected to Supabase Project: ${supabaseUrl}`);
+});

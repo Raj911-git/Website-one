@@ -1,0 +1,60 @@
+[
+  {
+    "id": "RES-7681",
+    "guest_name": "Elena Rostova",
+    "guest_phone": "+91 9101414193",
+    "reservation_date": "2026-11-26",
+    "time_slot": "09:00 PM",
+    "party_size": "4 Guests (Family Table)",
+    "seating_area": "Indoor Fine Dining",
+    "table_id": "T2",
+    "table_name": "Table 2 (Window Garden View)",
+    "special_requests": "Assigned: Table T2 (Table 2 (Window Garden View)) · Anniversary",
+    "status": "Confirmed & Reserved",
+    "receivedAt": "2026-11-25T14:27:03.817Z",
+    "updatedAt": "2026-11-25T14:27:35.950Z"
+  },
+  {
+    "id": "RES-7186",
+    "guest_name": "Table reservation customer",
+    "guest_phone": "+91 9090909753",
+    "reservation_date": "2026-11-26",
+    "time_slot": "08:30 PM",
+    "party_size": "4 Guests (Family Table)",
+    "seating_area": "Garden Courtyard (Alfresco)",
+    "table_id": "T6",
+    "table_name": "Table 6 (Heritage Dining Nook)",
+    "special_requests": "Assigned: Table T6 (Table 6 (Heritage Dining Nook)) · Birthday",
+    "status": "Confirmed & Reserved",
+    "receivedAt": "2026-11-24T13:41:33.369Z",
+    "updatedAt": "2026-11-24T13:41:57.760Z"
+  },
+  {
+    "id": "RES-202",
+    "guest_name": "Meenakshi Das",
+    "guest_phone": "+91 9435012345",
+    "reservation_date": "2026-11-25",
+    "time_slot": "08:30 PM",
+    "party_size": "4 Guests (Family Table)",
+    "seating_area": "Garden Courtyard",
+    "table_id": "T7",
+    "table_name": "Table 7 (Garden Fountain Pergola)",
+    "special_requests": "Courtyard garden seating with floral arrangement",
+    "status": "Confirmed & Reserved",
+    "receivedAt": "2026-11-24T07:15:00.000Z"
+  },
+  {
+    "id": "RES-203",
+    "guest_name": "Rajesh Gogoi",
+    "guest_phone": "+91 9854098765",
+    "reservation_date": "2026-11-23",
+    "time_slot": "07:30 PM",
+    "party_size": "2 Guests",
+    "seating_area": "Indoor Fine Dining",
+    "table_id": "T2",
+    "table_name": "Table 2 (Window Garden View)",
+    "special_requests": "Quiet corner",
+    "status": "Seated / Completed",
+    "receivedAt": "2026-11-23T11:00:00.000Z"
+  }
+]

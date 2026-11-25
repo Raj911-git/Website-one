@@ -1,0 +1,82 @@
+[
+  {
+    "id": "T1",
+    "name": "Table 1 (Couple Candlelight)",
+    "capacity": 2,
+    "zone": "Indoor Fine Dining (AC)",
+    "status": "available",
+    "currentGuest": null
+  },
+  {
+    "id": "T2",
+    "name": "Table 2 (Window Garden View)",
+    "capacity": 2,
+    "zone": "Indoor Fine Dining (AC)",
+    "status": "reserved",
+    "currentGuest": "Elena Rostova (4 Guests (Family Table))"
+  },
+  {
+    "id": "T3",
+    "name": "Table 3 (Alfresco Rose Bower)",
+    "capacity": 2,
+    "zone": "Garden Courtyard (Alfresco)",
+    "status": "available",
+    "currentGuest": null
+  },
+  {
+    "id": "T4",
+    "name": "Table 4 (Romantic Starlight)",
+    "capacity": 2,
+    "zone": "Garden Courtyard (Alfresco)",
+    "status": "available",
+    "currentGuest": null
+  },
+  {
+    "id": "T5",
+    "name": "Table 5 (Family Royal Booth)",
+    "capacity": 4,
+    "zone": "Indoor Fine Dining (AC)",
+    "status": "available",
+    "currentGuest": null
+  },
+  {
+    "id": "T6",
+    "name": "Table 6 (Heritage Dining Nook)",
+    "capacity": 4,
+    "zone": "Indoor Fine Dining (AC)",
+    "status": "reserved",
+    "currentGuest": null
+  },
+  {
+    "id": "T7",
+    "name": "Table 7 (Garden Fountain Pergola)",
+    "capacity": 4,
+    "zone": "Garden Courtyard (Alfresco)",
+    "status": "available",
+    "currentGuest": null
+  },
+  {
+    "id": "T8",
+    "name": "Table 8 (Courtyard Pavilion)",
+    "capacity": 4,
+    "zone": "Garden Courtyard (Alfresco)",
+    "status": "available",
+    "currentGuest": null
+  },
+  {
+    "id": "T9",
+    "name": "Table 9 (Private Heritage Booth)",
+    "capacity": 6,
+    "zone": "Private Heritage Booth",
+    "status": "available",
+    "currentGuest": null
+  },
+  {
+    "id": "T10",
+    "name": "Table 10 (Royal Celebration Banquet)",
+    "capacity": 10,
+    "zone": "Private Heritage Booth",
+    "status": "available",
+    "currentGuest": null
+  }
+]

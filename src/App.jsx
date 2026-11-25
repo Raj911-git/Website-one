@@ -1,0 +1,761 @@
+import React, { useState, useEffect } from 'react';
+import Navbar from './components/Navbar';
+import Sidebar from './components/Sidebar';
+import MobileNav from './components/MobileNav';
+import LandingPage from './components/LandingPage';
+import FavoritesView from './components/FavoritesView';
+import OrderMenu from './components/OrderMenu';
+import DashboardView from './components/DashboardView';
+import MyOrdersView from './components/MyOrdersView';
+import AboutSection from './components/AboutSection';
+import LocationSection from './components/LocationSection';
+import ReviewsSection from './components/ReviewsSection';
+import CartDrawer from './components/CartDrawer';
+import CheckoutModal from './components/CheckoutModal';
+import OrderSuccessModal from './components/OrderSuccessModal';
+import TableReservationModal from './components/TableReservationModal';
+import ProfileModal from './components/ProfileModal';
+import AdminPanel from './components/AdminPanel';
+import LegalModal from './components/LegalModal';
+import Toast from './components/Toast';
+import Footer from './components/Footer';
+import { 
+  AddressesView, 
+  PaymentMethodsView, 
+  NotificationsView, 
+  RewardsView, 
+  SettingsView 
+} from './components/SecondaryViews';
+import { DISHES } from './data/dishes';
+import { 
+  submitOrderToBackend, 
+  fetchSoldOutDishes, 
+  fetchOrdersFromBackend, 
+  fetchReservationsFromBackend,
+  deleteOrderFromBackend,
+  deleteReservationFromBackend
+} from './lib/api';
+
+export default function App() {
+  // View mode: 'landing' (First page with aesthetic animations) or 'portal' or 'admin'
+  const [viewMode, setViewMode] = useState('landing');
+
+  // Sold out dish IDs synced from admin
+  const [soldOutDishIds, setSoldOutDishIds] = useState([]);
+
+  // Dishes state
+  const [dishes, setDishes] = useState(DISHES);
+
+  // Favorites state: Initially 7 dishes saved to wishlist to match reference image
+  const [favorites, setFavorites] = useState([1, 2, 3, 4, 5, 6, 7]);
+
+  // Cart state: items with id, name, price, prepTime, image, quantity
+  const [cart, setCart] = useState([]);
+
+  // Active navigation tab within the portal
+  const [activeTab, setActiveTab] = useState('favorites');
+
+  // Search input state
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // User Profile for Guest / VIP Diner
+  const [userProfile, setUserProfile] = useState({
+    name: 'Elena Rostova',
+    email: 'elena.rostova@grandambience.com',
+    phone: '+91 9101414193',
+    tier: 'Imperial Gold',
+    points: 2450,
+    avatar: null,
+    address: 'Suite 402, 74 Royal Promenade, Luxury Hotel District'
+  });
+
+  // Placed Orders history (includes order placement time & arrival time)
+  const [orders, setOrders] = useState([
+    {
+      orderId: 'MA-8092',
+      items: [
+        { id: 2, name: 'Slow Butter Curry', price: 360, quantity: 1, image: 'https://images.unsplash.com/photo-1588166524941-3bf61a9c41db?auto=format&fit=crop&w=400&q=80' },
+        { id: 12, name: 'Garlic Butter Chur Chur Naan', price: 85, quantity: 2, image: 'https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=400&q=80' }
+      ],
+      customerName: 'Elena Rostova',
+      customerPhone: '+91 9101414193',
+      orderType: 'takeaway',
+      orderDate: 'Today',
+      orderTime: '03:10 PM',
+      arrivalTime: '03:45 PM',
+      grandTotal: 556,
+      status: 'Kitchen Preparing (Ready at 03:45 PM)'
+    }
+  ]);
+
+  // Customer Table Reservations history (synced live with Admin Approvals/Declines)
+  const [customerReservations, setCustomerReservations] = useState(() => {
+    try {
+      const saved = localStorage.getItem('rk_customer_reservations');
+      const deletedList = JSON.parse(localStorage.getItem('rk_customer_deleted_res') || '[]');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return parsed
+          .map((r, i) => ({ ...r, id: r.id || `RES-${1000 + i}` }))
+          .filter(r => !deletedList.includes(String(r.id)));
+      }
+      if (deletedList.includes('RES-9577')) return [];
+    } catch(e) {}
+    return [
+      {
+        id: 'RES-9577',
+        guest_name: 'Alex Morgan',
+        guest_phone: '+91 9101414193',
+        reservation_date: '2026-11-26',
+        time_slot: '08:30 PM',
+        party_size: '2 Guests',
+        seating_area: 'Candlelight Courtyard',
+        table_id: 'T1',
+        table_name: 'Table 1 (Couple Candlelight)',
+        special_requests: 'Anniversary celebration with candlelight flowers',
+        status: 'Confirmed / Table Reserved'
+      }
+    ];
+  });
+
+  // Notifications
+  const [notifications, setNotifications] = useState([
+    { id: 1, title: 'Sommelier Cellar Reserve Tasting Ready', body: 'The 3:00 PM grand pairing of 24K saffron biryani & vintage cellar reserve is ready at Maison Aurelia.', time: '10m ago' },
+    { id: 2, title: 'Concierge Order #MA-8092 Scheduled', body: 'Executive Chef has initiated preparation for your 03:45 PM arrival!', time: '15m ago' },
+    { id: 3, title: 'Imperial Gold 15% Privilege Perk', body: 'Use privilege code AURELIA15 at checkout to enjoy 15% off.', time: '1h ago' }
+  ]);
+
+  // Modals state
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [lastPlacedOrder, setLastPlacedOrder] = useState(null);
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [isReservationOpen, setIsReservationOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [legalModalConfig, setLegalModalConfig] = useState({ isOpen: false, tab: 'privacy' });
+
+  // Sync hash (#admin) and browser back/forward navigation
+  useEffect(() => {
+    const checkHash = () => {
+      if (window.location.hash === '#admin') {
+        setViewMode('admin');
+      } else {
+        setViewMode(prev => (prev === 'admin' ? 'portal' : prev));
+      }
+    };
+
+    checkHash();
+    window.addEventListener('hashchange', checkHash);
+    window.addEventListener('popstate', checkHash);
+    return () => {
+      window.removeEventListener('hashchange', checkHash);
+      window.removeEventListener('popstate', checkHash);
+    };
+  }, []);
+
+  useEffect(() => {
+    fetchSoldOutDishes()
+      .then(ids => {
+        if (Array.isArray(ids)) setSoldOutDishIds(ids);
+      })
+      .catch(err => console.error('Failed to load sold out dishes:', err));
+  }, []);
+
+  // Sync customer orders from backend so approvals, cooking, declines, and ready statuses update live
+  const syncCustomerOrders = async () => {
+    try {
+      const liveOrders = await fetchOrdersFromBackend();
+      if (Array.isArray(liveOrders) && liveOrders.length > 0) {
+        const mapped = liveOrders.map(o => ({
+          orderId: o.id || o.orderId,
+          items: o.items,
+          customerName: o.customer_name || o.customerName || 'Elena Rostova',
+          customerPhone: o.customer_phone || o.customerPhone || '+91 9101414193',
+          customerEmail: o.customer_email || o.customerEmail || 'elena.rostova@grandambience.com',
+          orderType: o.order_type || o.orderType || 'takeaway',
+          orderDate: o.order_date || o.orderDate || 'Today',
+          orderTime: o.order_time || o.orderTime || '',
+          arrivalTime: o.arrival_time || o.arrivalTime || '',
+          grandTotal: o.grand_total || o.grandTotal || 0,
+          status: o.status || 'Pending Approval'
+        }));
+        setOrders(mapped);
+      }
+    } catch (err) {
+      console.warn('Customer orders sync notice:', err);
+    }
+  };
+
+  // Sync customer reservations from backend so manager approvals & declines update in real-time
+  const syncCustomerReservations = async () => {
+    try {
+      const liveRes = await fetchReservationsFromBackend();
+      let customerDeletedList = [];
+      try {
+        customerDeletedList = JSON.parse(localStorage.getItem('rk_customer_deleted_res') || '[]');
+      } catch(e) {}
+
+      if (Array.isArray(liveRes)) {
+        setCustomerReservations(prev => {
+          const userPhone = (userProfile.phone || '+91 9101414193').replace(/\s+/g, '');
+          const matched = liveRes
+            .map((r, i) => ({ ...r, id: r.id || `RES-${1000 + i}` }))
+            .filter(r => {
+              const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
+              const idStr = String(r.id);
+              const phoneKey = `${rPhone}_${r.reservation_date || ''}_${r.time_slot || ''}`;
+              if (customerDeletedList.includes(idStr) || customerDeletedList.includes(phoneKey)) {
+                return false;
+              }
+              return (rPhone && rPhone === userPhone) || prev.some(p => String(p.id) === idStr);
+            });
+
+          try {
+            localStorage.setItem('rk_customer_reservations', JSON.stringify(matched));
+          } catch(e) {}
+          return matched;
+        });
+      }
+    } catch (err) {
+      console.warn('Customer reservations sync notice:', err);
+    }
+  };
+
+  useEffect(() => {
+    syncCustomerOrders();
+    syncCustomerReservations();
+    // Live poll every 8 seconds so customer immediately sees kitchen approvals or declines
+    const interval = setInterval(() => {
+      syncCustomerOrders();
+      syncCustomerReservations();
+    }, 8000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleReservationSuccess = (newRes) => {
+    setCustomerReservations(prev => {
+      const updated = [newRes, ...prev.filter(r => String(r.id) !== String(newRes.id))];
+      try {
+        localStorage.setItem('rk_customer_reservations', JSON.stringify(updated));
+      } catch(e) {}
+      return updated;
+    });
+    syncCustomerReservations();
+    showToast(`Table inquiry #${newRes.id || 'RES'} sent! Manager will review.`);
+  };
+
+  const handleDeleteCustomerOrder = async (orderId) => {
+    setOrders(prev => prev.filter(o => String(o.orderId) !== String(orderId)));
+    try {
+      await deleteOrderFromBackend(orderId);
+      showToast(`Order #${orderId} deleted from history`);
+    } catch (err) {
+      console.error('Failed to delete order:', err);
+    }
+  };
+
+  const handleDeleteCustomerReservation = async (resId, resObj = null) => {
+    const idStr = String(resId);
+    let deletedList = [];
+    try {
+      deletedList = JSON.parse(localStorage.getItem('rk_customer_deleted_res') || '[]');
+    } catch(e) {}
+    if (!deletedList.includes(idStr)) {
+      deletedList.push(idStr);
+    }
+    if (resObj && (resObj.guest_phone || resObj.guestPhone)) {
+      const p = (resObj.guest_phone || resObj.guestPhone).replace(/\s+/g, '');
+      const d = resObj.reservation_date || resObj.reservationDate || '';
+      const t = resObj.time_slot || resObj.timeSlot || '';
+      deletedList.push(`${p}_${d}_${t}`);
+    }
+    try {
+      localStorage.setItem('rk_customer_deleted_res', JSON.stringify(deletedList));
+    } catch(e) {}
+
+    setCustomerReservations(prev => {
+      const updated = prev.filter((r, idx) => {
+        const rid = String(r.id || `RES-${1000 + idx}`);
+        if (rid === idStr) return false;
+        if (resObj) {
+          const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
+          const objPhone = (resObj.guest_phone || resObj.guestPhone || '').replace(/\s+/g, '');
+          const rSlot = r.time_slot || r.timeSlot || '';
+          const objSlot = resObj.time_slot || resObj.timeSlot || '';
+          if (rPhone && rPhone === objPhone && rSlot === objSlot) return false;
+        }
+        return true;
+      });
+      try {
+        localStorage.setItem('rk_customer_reservations', JSON.stringify(updated));
+      } catch(e) {}
+      return updated;
+    });
+
+    try {
+      await deleteReservationFromBackend(resId, resObj);
+      showToast(`Reservation #${resId} deleted`);
+    } catch (err) {
+      console.error('Failed to delete reservation:', err);
+    }
+  };
+
+  const handleOpenAdmin = () => {
+    window.location.hash = 'admin';
+    setViewMode('admin');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleExitAdmin = () => {
+    try {
+      history.pushState(null, '', window.location.pathname + window.location.search);
+    } catch(e) {
+      window.location.hash = '';
+    }
+    setViewMode('portal');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Toast notification
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast(null);
+    }, 3500);
+  };
+
+  // Toggle favorite dish
+  const handleToggleFavorite = (dishId) => {
+    if (favorites.includes(dishId)) {
+      setFavorites(favorites.filter(id => id !== dishId));
+      showToast('Removed from favorites', 'info');
+    } else {
+      setFavorites([...favorites, dishId]);
+      showToast('Added to your favorites wishlist ❤️');
+    }
+  };
+
+  // Add single dish to cart
+  const handleAddToCart = (dish) => {
+    const existing = cart.find(item => item.id === dish.id);
+    if (existing) {
+      setCart(cart.map(item => 
+        item.id === dish.id ? { ...item, quantity: item.quantity + 1 } : item
+      ));
+    } else {
+      setCart([...cart, { ...dish, quantity: 1 }]);
+    }
+    showToast(`Added "${dish.name}" to cart`);
+  };
+
+  // Update cart item quantity
+  const handleUpdateCartQty = (dishId, newQty) => {
+    if (newQty <= 0) {
+      setCart(cart.filter(item => item.id !== dishId));
+      showToast('Item removed from cart', 'info');
+    } else {
+      setCart(cart.map(item => 
+        item.id === dishId ? { ...item, quantity: newQty } : item
+      ));
+    }
+  };
+
+  // Clear cart
+  const handleClearCart = () => {
+    setCart([]);
+    showToast('Cart cleared', 'info');
+  };
+
+  // Add all favorites to cart
+  const handleAddAllFavoritesToCart = (favDishes) => {
+    if (favDishes.length === 0) return;
+
+    let updatedCart = [...cart];
+    favDishes.forEach(dish => {
+      const idx = updatedCart.findIndex(item => item.id === dish.id);
+      if (idx >= 0) {
+        updatedCart[idx].quantity += 1;
+      } else {
+        updatedCart.push({ ...dish, quantity: 1 });
+      }
+    });
+
+    setCart(updatedCart);
+    showToast(`Added all ${favDishes.length} favorite dishes to your cart! 🛍️`);
+    setIsCartOpen(true);
+  };
+
+  // Quick order dish from landing page
+  const handleQuickOrderDish = (dish) => {
+    handleAddToCart(dish);
+    showToast(`Added ${dish.name} to cart. Opening order portal...`);
+  };
+
+  // Reorder items from past order
+  const handleReorder = (items) => {
+    let updatedCart = [...cart];
+    items.forEach(item => {
+      const idx = updatedCart.findIndex(i => i.id === item.id);
+      if (idx >= 0) {
+        updatedCart[idx].quantity += item.quantity;
+      } else {
+        updatedCart.push({ ...item });
+      }
+    });
+    setCart(updatedCart);
+    showToast('Items added to cart from past order!');
+    setIsCartOpen(true);
+  };
+
+  // Handle successful order placement with custom timing
+  const handleOrderSuccess = async (orderData) => {
+    setOrders(prev => [orderData, ...prev]);
+    setCart([]);
+    setIsCheckoutOpen(false);
+    setLastPlacedOrder(orderData);
+    setIsSuccessModalOpen(true);
+
+    // Save order through unified API client and immediately refresh
+    await submitOrderToBackend(orderData);
+    syncCustomerOrders();
+
+    setUserProfile(prev => ({
+      ...prev,
+      points: prev.points + 50
+    }));
+
+    showToast(`Order #${orderData.orderId} inquiry sent! Awaiting kitchen approval.`);
+  };
+
+  const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  // Transition from landing page to the restaurant ordering application
+  const handleEnterApp = (targetTab = 'dashboard') => {
+    setActiveTab(targetTab);
+    setViewMode('portal');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleReturnToLanding = () => {
+    setViewMode('landing');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className={`min-h-screen flex flex-col transition-all ${
+      viewMode === 'landing' 
+        ? 'bg-[#0F0904] text-[#FDFBD4] selection:bg-[#C05800] selection:text-[#FDFBD4]' 
+        : 'bg-[#F0F9F3] text-[#192B1F] selection:bg-[#2E6F40] selection:text-[#CFFFDC]'
+    }`}>
+      
+      {/* Conditional Rendering between Landing Page, Admin Panel, and Portal */}
+      {viewMode === 'admin' ? (
+        <AdminPanel
+          onExitAdmin={handleExitAdmin}
+          soldOutDishIds={soldOutDishIds}
+          onToggleSoldOutDish={(dishId) => {
+            setSoldOutDishIds(prev => 
+              prev.includes(dishId) ? prev.filter(id => id !== dishId) : [...prev, dishId]
+            );
+          }}
+        />
+      ) : viewMode === 'landing' ? (
+        <>
+          <LandingPage
+            onEnterApp={handleEnterApp}
+            onOpenReservation={() => setIsReservationOpen(true)}
+            onQuickOrderDish={handleQuickOrderDish}
+            favoritesCount={favorites.length}
+            cartCount={totalCartCount}
+            onOpenAdmin={handleOpenAdmin}
+          />
+          <Footer
+            setActiveTab={(tab) => handleEnterApp(tab)}
+            onOpenReservation={() => setIsReservationOpen(true)}
+            onOpenAdmin={handleOpenAdmin}
+            onOpenLegal={(tab) => setLegalModalConfig({ isOpen: true, tab: tab || 'privacy' })}
+          />
+        </>
+      ) : (
+        /* =========================================================================
+            VIEW 2: RESTAURANT ORDERING & ACCOUNT PORTAL (Reference Layout)
+           ========================================================================= */
+        <>
+          {/* Top Navigation */}
+          <Navbar
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            cartCount={totalCartCount}
+            favoritesCount={favorites.length}
+            onOpenCart={() => setIsCartOpen(true)}
+            onOpenProfile={() => setIsProfileOpen(true)}
+            onOpenReservation={() => setIsReservationOpen(true)}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            userProfile={userProfile}
+            onReturnToLanding={handleReturnToLanding}
+            onOpenAdmin={handleOpenAdmin}
+          />
+
+          {/* Main Container */}
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-8">
+            
+            {/* Quick banner indicating back to landing */}
+            <div className="mb-4 hidden sm:flex items-center justify-between bg-[#CFFFDC]/40 border border-[#68BA7F]/40 px-4 py-2 rounded-2xl text-xs text-[#253D2C]">
+              <span className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#2E6F40] animate-pulse"></span>
+                <span>You are in <strong>Maison Aurelia Grand Dining Portal</strong>.</span>
+              </span>
+              <div className="flex items-center gap-4">
+                <button
+                  onClick={handleOpenAdmin}
+                  className="text-[#253D2C] hover:text-[#2E6F40] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  🔒 Staff / Admin Panel
+                </button>
+                <button
+                  onClick={handleReturnToLanding}
+                  className="text-[#2E6F40] hover:text-[#192B1F] font-bold hover:underline"
+                >
+                  ← Return to Animated Landing Page
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile Nav: Compact profile & horizontal pills (Instantly visible on mobile!) */}
+            <MobileNav
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              favoritesCount={favorites.length}
+              ordersCount={orders.length}
+              reservationsCount={customerReservations.length}
+              cartCount={totalCartCount}
+              notificationsCount={notifications.length}
+              userProfile={userProfile}
+              onOpenCart={() => setIsCartOpen(true)}
+              onOpenReservation={() => setIsReservationOpen(true)}
+              onOpenProfile={() => setIsProfileOpen(true)}
+              onReturnToLanding={handleReturnToLanding}
+              onOpenAdmin={handleOpenAdmin}
+            />
+
+            {/* Responsive Layout: Sidebar on left + Content Area */}
+            <div className="flex flex-col lg:flex-row gap-8 items-start">
+              
+              {/* Left Sidebar matching reference image (Only on desktop/laptop) */}
+              <Sidebar
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+                favoritesCount={favorites.length}
+                ordersCount={orders.length}
+                reservationsCount={customerReservations.length}
+                notificationsCount={notifications.length}
+                userProfile={userProfile}
+                onOpenProfile={() => setIsProfileOpen(true)}
+                onOpenReservation={() => setIsReservationOpen(true)}
+                onReturnToLanding={handleReturnToLanding}
+                onOpenAdmin={handleOpenAdmin}
+              />
+
+              {/* Right Main Content Area */}
+              <div className="flex-1 min-w-0 w-full">
+                
+                {activeTab === 'favorites' && (
+                  <FavoritesView
+                    dishes={dishes}
+                    favorites={favorites}
+                    onToggleFavorite={handleToggleFavorite}
+                    cart={cart}
+                    onAddToCart={handleAddToCart}
+                    onUpdateCartQty={handleUpdateCartQty}
+                    onAddAllFavoritesToCart={handleAddAllFavoritesToCart}
+                    onExploreMenu={() => setActiveTab('menu')}
+                    soldOutDishIds={soldOutDishIds}
+                  />
+                )}
+
+                {activeTab === 'dashboard' && (
+                  <DashboardView
+                    dishes={dishes}
+                    favorites={favorites}
+                    onToggleFavorite={handleToggleFavorite}
+                    cart={cart}
+                    onAddToCart={handleAddToCart}
+                    onUpdateCartQty={handleUpdateCartQty}
+                    onExploreMenu={() => setActiveTab('menu')}
+                    onOpenReservation={() => setIsReservationOpen(true)}
+                    onViewReservations={() => handleEnterApp('orders')}
+                    ordersCount={orders.length}
+                    reservations={customerReservations}
+                    userProfile={userProfile}
+                    soldOutDishIds={soldOutDishIds}
+                  />
+                )}
+
+                {activeTab === 'menu' && (
+                  <OrderMenu
+                    dishes={dishes}
+                    favorites={favorites}
+                    onToggleFavorite={handleToggleFavorite}
+                    cart={cart}
+                    onAddToCart={handleAddToCart}
+                    onUpdateCartQty={handleUpdateCartQty}
+                    searchQuery={searchQuery}
+                    setSearchQuery={setSearchQuery}
+                    soldOutDishIds={soldOutDishIds}
+                  />
+                )}
+
+                {activeTab === 'orders' && (
+                  <MyOrdersView
+                    orders={orders}
+                    reservations={customerReservations}
+                    onExploreMenu={() => setActiveTab('menu')}
+                    onReorder={handleReorder}
+                    onOpenReservation={() => setIsReservationOpen(true)}
+                    onDeleteOrder={handleDeleteCustomerOrder}
+                    onDeleteReservation={handleDeleteCustomerReservation}
+                  />
+                )}
+
+                {activeTab === 'story' && (
+                  <AboutSection
+                    onExploreMenu={() => setActiveTab('menu')}
+                    onOpenReservation={() => setIsReservationOpen(true)}
+                  />
+                )}
+
+                {activeTab === 'reviews' && (
+                  <ReviewsSection />
+                )}
+
+                {activeTab === 'contact' && (
+                  <LocationSection
+                    onOpenReservation={() => setIsReservationOpen(true)}
+                  />
+                )}
+
+                {activeTab === 'addresses' && (
+                  <AddressesView onShowToast={showToast} />
+                )}
+
+                {activeTab === 'payment' && (
+                  <PaymentMethodsView onShowToast={showToast} />
+                )}
+
+                {activeTab === 'notifications' && (
+                  <NotificationsView
+                    notifications={notifications}
+                    onClear={() => {
+                      setNotifications([]);
+                      showToast('All notifications marked as read');
+                    }}
+                  />
+                )}
+
+                {activeTab === 'rewards' && (
+                  <RewardsView onShowToast={showToast} />
+                )}
+
+                {activeTab === 'settings' && (
+                  <SettingsView onShowToast={showToast} />
+                )}
+
+              </div>
+
+            </div>
+
+          </main>
+
+          {/* Footer */}
+          <Footer
+            setActiveTab={setActiveTab}
+            onOpenReservation={() => setIsReservationOpen(true)}
+            onOpenAdmin={handleOpenAdmin}
+            onOpenLegal={(tab) => setLegalModalConfig({ isOpen: true, tab: tab || 'privacy' })}
+          />
+        </>
+      )}
+
+      {/* Cart Drawer Slide-over */}
+      <CartDrawer
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        cart={cart}
+        onUpdateCartQty={handleUpdateCartQty}
+        onClearCart={handleClearCart}
+        onProceedToCheckout={() => setIsCheckoutOpen(true)}
+      />
+
+      {/* Checkout Modal with Custom Ordered Time & Customer Arrival Time */}
+      <CheckoutModal
+        isOpen={isCheckoutOpen}
+        onClose={() => setIsCheckoutOpen(false)}
+        cart={cart}
+        userProfile={userProfile}
+        onOrderSuccess={handleOrderSuccess}
+      />
+
+      {/* Order Confirmation / Celebration Modal */}
+      {isSuccessModalOpen && lastPlacedOrder && (
+        <OrderSuccessModal
+          isOpen={isSuccessModalOpen}
+          order={lastPlacedOrder}
+          onClose={() => {
+            setIsSuccessModalOpen(false);
+            setLastPlacedOrder(null);
+          }}
+          onViewOrders={() => {
+            setIsSuccessModalOpen(false);
+            setLastPlacedOrder(null);
+            setViewMode('portal');
+            setActiveTab('orders');
+          }}
+        />
+      )}
+
+      {/* Table Reservation Modal */}
+      <TableReservationModal
+        isOpen={isReservationOpen}
+        onClose={() => setIsReservationOpen(false)}
+        userProfile={userProfile}
+        onReservationSuccess={handleReservationSuccess}
+        onViewReservations={() => {
+          setIsReservationOpen(false);
+          setViewMode('portal');
+          setActiveTab('orders');
+        }}
+      />
+
+      {/* Profile Editor Modal */}
+      <ProfileModal
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        userProfile={userProfile}
+        onUpdateProfile={(updated) => {
+          setUserProfile(updated);
+          showToast('Profile information updated successfully');
+        }}
+      />
+
+      {/* Legal & Privacy Policy Modal */}
+      <LegalModal
+        isOpen={legalModalConfig.isOpen}
+        initialTab={legalModalConfig.tab}
+        onClose={() => setLegalModalConfig({ isOpen: false, tab: 'privacy' })}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
+        />
+      )}
+
+    </div>
+  );
+}
