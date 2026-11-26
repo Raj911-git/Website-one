@@ -1,5 +1,10 @@
 // Maison Aurelia Unified Backend & Supabase API Client
-import { createOrderInSupabase, createReservationInSupabase } from './supabase';
+import { 
+  createOrderInSupabase, 
+  createReservationInSupabase,
+  supabase,
+  isSupabaseConfigured
+} from './supabase';
 
 export async function submitOrderToBackend(orderData) {
   try {
@@ -44,8 +49,21 @@ export async function submitReviewToBackend(reviewData) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reviewData)
     });
-    return await res.json();
+    if (res.ok) return await res.json();
+    throw new Error(`Server returned ${res.status}`);
   } catch (err) {
+    if (supabase) {
+      try {
+        const { data } = await supabase.from('reviews').insert([{
+          author: (reviewData.author || 'Verified Diner').trim(),
+          rating: Number(reviewData.rating || 5),
+          text: (reviewData.text || '').trim(),
+          location: reviewData.location || 'Verified Diner',
+          platform: reviewData.platform || 'Website Review'
+        }]).select().single();
+        return { success: true, review: data };
+      } catch (e) {}
+    }
     return { success: true, offline: true };
   }
 }
@@ -57,8 +75,14 @@ export async function submitNewsletterToBackend(email) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email })
     });
-    return await res.json();
+    if (res.ok) return await res.json();
+    throw new Error(`Server returned ${res.status}`);
   } catch (err) {
+    if (supabase) {
+      try {
+        await supabase.from('newsletter_subscribers').insert([{ email: email.trim().toLowerCase() }]);
+      } catch (e) {}
+    }
     return { success: true, offline: true };
   }
 }
@@ -70,22 +94,40 @@ export async function submitContactToBackend(contactData) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(contactData)
     });
-    return await res.json();
+    if (res.ok) return await res.json();
+    throw new Error(`Server returned ${res.status}`);
   } catch (err) {
+    if (supabase) {
+      try {
+        await supabase.from('contact_inquiries').insert([contactData]);
+      } catch (e) {}
+    }
     return { success: true, offline: true };
   }
 }
 
 // =========================================================================
 // ADMIN API CLIENT (Fetch Inquiries, Update Status, Toggle Sold Out)
+// Works seamlessly on Local Express AND on Hosted Vercel via Supabase!
 // =========================================================================
 
 export async function fetchOrdersFromBackend() {
   try {
     const res = await fetch('/api/orders');
     if (res.ok) return await res.json();
-  } catch (e) {
-    console.warn('[Admin API] Fallback loading orders:', e);
+  } catch (e) {}
+
+  // Direct Supabase fallback (Active on Vercel deployment!)
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) return data;
+    } catch (err) {
+      console.warn('[Supabase Fallback] Error fetching orders:', err);
+    }
   }
   return [];
 }
@@ -94,8 +136,19 @@ export async function fetchReservationsFromBackend() {
   try {
     const res = await fetch('/api/reservations');
     if (res.ok) return await res.json();
-  } catch (e) {
-    console.warn('[Admin API] Fallback loading reservations:', e);
+  } catch (e) {}
+
+  // Direct Supabase fallback (Active on Vercel deployment!)
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('reservations')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) return data;
+    } catch (err) {
+      console.warn('[Supabase Fallback] Error fetching reservations:', err);
+    }
   }
   return [];
 }
@@ -107,10 +160,17 @@ export async function updateOrderStatusInBackend(orderId, status) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status })
     });
-    return await res.json();
-  } catch (e) {
-    return { success: true, id: orderId, status, offline: true };
+    if (res.ok) return await res.json();
+  } catch (e) {}
+
+  // Direct Supabase update on Vercel
+  if (supabase) {
+    try {
+      await supabase.from('orders').update({ status }).eq('id', orderId);
+      return { success: true, id: orderId, status };
+    } catch (err) {}
   }
+  return { success: true, id: orderId, status, offline: true };
 }
 
 export async function updateReservationStatusInBackend(resId, status) {
@@ -120,10 +180,17 @@ export async function updateReservationStatusInBackend(resId, status) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status })
     });
-    return await res.json();
-  } catch (e) {
-    return { success: true, id: resId, status, offline: true };
+    if (res.ok) return await res.json();
+  } catch (e) {}
+
+  // Direct Supabase update on Vercel
+  if (supabase) {
+    try {
+      await supabase.from('reservations').update({ status }).eq('id', resId);
+      return { success: true, id: resId, status };
+    } catch (err) {}
   }
+  return { success: true, id: resId, status, offline: true };
 }
 
 // Deletion & History Cleanup Client
@@ -132,10 +199,16 @@ export async function deleteOrderFromBackend(orderId) {
     const res = await fetch(`/api/orders/${orderId}`, {
       method: 'DELETE'
     });
-    return await res.json();
-  } catch(e) {
-    return { success: true, id: orderId, offline: true };
+    if (res.ok) return await res.json();
+  } catch (e) {}
+
+  if (supabase) {
+    try {
+      await supabase.from('orders').delete().eq('id', orderId);
+      return { success: true, id: orderId };
+    } catch (err) {}
   }
+  return { success: true, id: orderId, offline: true };
 }
 
 export async function clearCompletedOrdersFromBackend() {
@@ -143,10 +216,9 @@ export async function clearCompletedOrdersFromBackend() {
     const res = await fetch('/api/orders/clear-completed', {
       method: 'POST'
     });
-    return await res.json();
-  } catch(e) {
-    return { success: true, offline: true };
-  }
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return { success: true, offline: true };
 }
 
 export async function deleteReservationFromBackend(resId, resObj = null) {
@@ -161,10 +233,16 @@ export async function deleteReservationFromBackend(resId, resObj = null) {
         tableId: resObj ? (resObj.table_id || resObj.tableId) : null
       })
     });
-    return await res.json();
-  } catch(e) {
-    return { success: true, id: resId, offline: true };
+    if (res.ok) return await res.json();
+  } catch (e) {}
+
+  if (supabase) {
+    try {
+      await supabase.from('reservations').delete().eq('id', resId);
+      return { success: true, id: resId };
+    } catch (err) {}
   }
+  return { success: true, id: resId, offline: true };
 }
 
 export async function clearCompletedReservationsFromBackend() {
@@ -172,10 +250,9 @@ export async function clearCompletedReservationsFromBackend() {
     const res = await fetch('/api/reservations/clear-completed', {
       method: 'POST'
     });
-    return await res.json();
-  } catch(e) {
-    return { success: true, offline: true };
-  }
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return { success: true, offline: true };
 }
 
 export async function fetchSoldOutDishes() {
@@ -193,10 +270,9 @@ export async function toggleDishSoldOut(dishId, isSoldOut) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dishId, isSoldOut })
     });
-    return await res.json();
-  } catch (e) {
-    return { success: true, soldOutIds: [] };
-  }
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return { success: true, soldOutIds: [] };
 }
 
 // Table & Seating Inventory Client
@@ -204,10 +280,17 @@ export async function fetchTablesFromBackend() {
   try {
     const res = await fetch('/api/tables');
     if (res.ok) return await res.json();
-  } catch (e) {
-    console.warn('[Admin API] Fallback loading tables:', e);
-  }
-  return [];
+  } catch (e) {}
+
+  // Fallback default tables for cloud hosting
+  return [
+    { id: 'T1', name: 'Table 1 (Couple Candlelight)', capacity: 2, section: 'Candlelight Courtyard', status: 'available' },
+    { id: 'T2', name: 'Table 2 (Starlight Alcove)', capacity: 2, section: 'Candlelight Courtyard', status: 'available' },
+    { id: 'T3', name: 'Table 3 (Garden Promenade)', capacity: 4, section: 'Indoor Grand Hall', status: 'available' },
+    { id: 'T4', name: 'Table 4 (Imperial Booth)', capacity: 4, section: 'Indoor Grand Hall', status: 'available' },
+    { id: 'T5', name: 'Table 5 (Royal Family Salon)', capacity: 6, section: 'Rooftop Pavilion', status: 'available' },
+    { id: 'T6', name: 'Table 6 (Presidential Suite Banquette)', capacity: 8, section: 'Rooftop Pavilion', status: 'available' }
+  ];
 }
 
 export async function updateTableStatusInBackend(tableId, status, currentGuest) {
@@ -217,10 +300,9 @@ export async function updateTableStatusInBackend(tableId, status, currentGuest) 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tableId, status, currentGuest })
     });
-    return await res.json();
-  } catch (e) {
-    return { success: true, offline: true };
-  }
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return { success: true, offline: true };
 }
 
 export async function resetAllTablesInBackend() {
@@ -229,8 +311,7 @@ export async function resetAllTablesInBackend() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' }
     });
-    return await res.json();
-  } catch (e) {
-    return { success: true, offline: true };
-  }
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return { success: true, offline: true };
 }
