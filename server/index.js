@@ -889,12 +889,25 @@ app.post('/api/contact', async (req, res) => {
   }
 });
 
-// Serve compiled frontend production build (dist/) when available
+// Serve compiled frontend production build (dist/) when available with aggressive caching
 const distPath = path.resolve(__dirname, '../dist');
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath));
+  app.use(express.static(distPath, {
+    maxAge: '1y',
+    immutable: true,
+    setHeaders: (res, filePath) => {
+      // Don't cache index.html long-term so users always get new updates instantly
+      if (filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  }));
+
   app.get('{*path}', (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
     res.sendFile(path.join(distPath, 'index.html'));
   });
 }
