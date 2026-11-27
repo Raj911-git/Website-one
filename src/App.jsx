@@ -1,31 +1,31 @@
-import React, { useState, useEffect } from 'react';
-import Navbar from './components/Navbar';
-import Sidebar from './components/Sidebar';
-import MobileNav from './components/MobileNav';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import LandingPage from './components/LandingPage';
-import FavoritesView from './components/FavoritesView';
-import OrderMenu from './components/OrderMenu';
-import DashboardView from './components/DashboardView';
-import MyOrdersView from './components/MyOrdersView';
-import AboutSection from './components/AboutSection';
-import LocationSection from './components/LocationSection';
-import ReviewsSection from './components/ReviewsSection';
-import CartDrawer from './components/CartDrawer';
-import CheckoutModal from './components/CheckoutModal';
-import OrderSuccessModal from './components/OrderSuccessModal';
-import TableReservationModal from './components/TableReservationModal';
-import ProfileModal from './components/ProfileModal';
-import AdminPanel from './components/AdminPanel';
-import LegalModal from './components/LegalModal';
-import Toast from './components/Toast';
 import Footer from './components/Footer';
-import { 
-  AddressesView, 
-  PaymentMethodsView, 
-  NotificationsView, 
-  RewardsView, 
-  SettingsView 
-} from './components/SecondaryViews';
+import Toast from './components/Toast';
+
+// Lazy-load portal, admin, and modal views so the landing page loads ultra-fast
+const Navbar = lazy(() => import('./components/Navbar'));
+const Sidebar = lazy(() => import('./components/Sidebar'));
+const MobileNav = lazy(() => import('./components/MobileNav'));
+const FavoritesView = lazy(() => import('./components/FavoritesView'));
+const OrderMenu = lazy(() => import('./components/OrderMenu'));
+const DashboardView = lazy(() => import('./components/DashboardView'));
+const MyOrdersView = lazy(() => import('./components/MyOrdersView'));
+const AboutSection = lazy(() => import('./components/AboutSection'));
+const LocationSection = lazy(() => import('./components/LocationSection'));
+const ReviewsSection = lazy(() => import('./components/ReviewsSection'));
+const CartDrawer = lazy(() => import('./components/CartDrawer'));
+const CheckoutModal = lazy(() => import('./components/CheckoutModal'));
+const OrderSuccessModal = lazy(() => import('./components/OrderSuccessModal'));
+const TableReservationModal = lazy(() => import('./components/TableReservationModal'));
+const ProfileModal = lazy(() => import('./components/ProfileModal'));
+const AdminPanel = lazy(() => import('./components/AdminPanel'));
+const LegalModal = lazy(() => import('./components/LegalModal'));
+const AddressesView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.AddressesView })));
+const PaymentMethodsView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.PaymentMethodsView })));
+const NotificationsView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.NotificationsView })));
+const RewardsView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.RewardsView })));
+const SettingsView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.SettingsView })));
 import { DISHES } from './data/dishes';
 import { 
   submitOrderToBackend, 
@@ -451,6 +451,11 @@ export default function App() {
     }`}>
       
       {/* Conditional Rendering between Landing Page, Admin Panel, and Portal */}
+      <Suspense fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#0F0904] text-[#FDFBD4] text-sm font-serif">
+          Loading Maison Aurelia...
+        </div>
+      }>
       {viewMode === 'admin' ? (
         <AdminPanel
           onExitAdmin={handleExitAdmin}
@@ -746,6 +751,7 @@ export default function App() {
         initialTab={legalModalConfig.tab}
         onClose={() => setLegalModalConfig({ isOpen: false, tab: 'privacy' })}
       />
+      </Suspense>
 
       {/* Toast Notification */}
       {toast && (

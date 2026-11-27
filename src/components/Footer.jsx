@@ -27,14 +27,14 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
             <div className="w-10 h-10 rounded-full bg-stone-900 border border-amber-500/50 flex items-center justify-center text-amber-300 font-cinzel font-bold text-lg">
               A
             </div>
-            <div>
-              <h4 className="font-serif font-bold text-cream-50 text-base">
-                Join the Maison Aurelia Gastronomy Club
-              </h4>
-              <p className="text-xs text-cream-400">
-                Receive confidential chef tasting invitations and exclusive sommelier pairing notes.
-              </p>
-            </div>
+              <div>
+                <h2 className="font-serif font-bold text-cream-50 text-base">
+                  Join the Maison Aurelia Gastronomy Club
+                </h2>
+                <p className="text-xs text-cream-300">
+                  Receive confidential chef tasting invitations and exclusive sommelier pairing notes.
+                </p>
+              </div>
           </div>
 
           <form onSubmit={handleSubscribe} className="flex w-full md:w-auto items-center gap-2">
@@ -82,10 +82,10 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
 
           {/* Quick Navigation */}
           <div className="space-y-3">
-            <h4 className="font-serif font-bold text-cream-100 text-sm tracking-wide">
+            <h3 className="font-serif font-bold text-cream-100 text-sm tracking-wide">
               Quick Navigation
-            </h4>
-            <ul className="space-y-2 text-xs text-cream-400">
+            </h3>
+            <ul className="space-y-2 text-xs text-cream-300">
               <li>
                 <button onClick={() => setActiveTab('dashboard')} className="hover:text-cream-100 transition">
                   Home & Dashboard
@@ -116,18 +116,18 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
 
           {/* Operational Hours */}
           <div className="space-y-3">
-            <h4 className="font-serif font-bold text-cream-100 text-sm tracking-wide">
+            <h3 className="font-serif font-bold text-cream-100 text-sm tracking-wide">
               Dining Hours
-            </h4>
-            <div className="space-y-2 text-xs text-cream-400">
+            </h3>
+            <div className="space-y-2 text-xs text-cream-300">
               <div className="flex items-center gap-2">
-                <Clock size={14} className="text-rust-400 flex-shrink-0" />
+                <Clock size={14} className="text-rust-400 flex-shrink-0" aria-hidden="true" />
                 <span>Monday – Sunday</span>
               </div>
               <p className="font-semibold text-cream-200 pl-6">
                 10:00 AM – 10:30 PM
               </p>
-              <p className="text-[11px] text-cream-500 pl-6">
+              <p className="text-[11px] text-cream-300 pl-6">
                 Kitchen closes for fresh orders at 10:00 PM
               </p>
             </div>
@@ -135,10 +135,10 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
 
           {/* Contact Details */}
           <div className="space-y-3">
-            <h4 className="font-serif font-bold text-cream-100 text-sm tracking-wide">
+            <h3 className="font-serif font-bold text-cream-100 text-sm tracking-wide">
               Concierge
-            </h4>
-            <div className="space-y-2.5 text-xs text-cream-400">
+            </h3>
+            <div className="space-y-2.5 text-xs text-cream-300">
               <div className="flex items-start gap-2">
                 <MapPin size={14} className="text-amber-400 flex-shrink-0 mt-0.5" />
                 <span>{RESTAURANT_INFO.address}</span>
@@ -164,7 +164,7 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
         </div>
 
         {/* Bottom Credits & Legal Links */}
-        <div className="mt-12 pt-6 border-t border-forest-800/60 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-cream-500">
+        <div className="mt-12 pt-6 border-t border-forest-800/60 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-cream-300">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <p>© {new Date().getFullYear()} Maison Aurelia Hospitality Group. All rights reserved.</p>
             {onOpenLegal && (

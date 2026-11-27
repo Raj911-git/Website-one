@@ -1,0 +1,16 @@
+# Maison Aurelia — Grand Dining, Rooftop Lounge & Luxury Suites
+
+> An international sanctuary of hearthside culinary art, wood-fired gastronomy, rare cellar vintages, and luxury architectural suites at 74 Royal Promenade, Luxury Hotel District.
+
+## Overview
+- **Website**: https://mansionaurelia.onrender.com/
+- **Hours**: Monday – Sunday, 10:00 AM – 10:30 PM
+- **Rating**: 4.95 / 5 (Michelin Guide Selected 2026)
+- **Phone**: +1 (800) 888-AURELIA
+- **Email**: concierge@maisonaurelia.com
+
+## Key Capabilities
+- **Timed Arrival Pre-Ordering**: Guests can browse the full dining menu, customize orders, and schedule an exact arrival time for zero-wait service.
+- **Table & Suite Reservations**: Online booking for Candlelight Courtyard, Indoor Grand Hall, and Rooftop Pavilion seating.
+- **Chef's Reserve Signatures**: Prime Wagyu & Truffle Brioche (₹380), Napoli Wood-Fired Mozzarella Burst (₹410), Sovereign Saffron Awadhi Biryani (₹490), White Truffle Tagliatelle (₹420), and 24-Hour Velouté Makhani (₹395).
+- **API Endpoints**: `/api/health`, `/api/orders`, `/api/reservations`, `/api/tables`, `/api/reviews`.
