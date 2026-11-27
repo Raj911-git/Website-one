@@ -889,6 +889,16 @@ app.post('/api/contact', async (req, res) => {
   }
 });
 
+// Serve compiled frontend production build (dist/) when available
+const distPath = path.resolve(__dirname, '../dist');
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+}
+
 // Start Server
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Maison Aurelia Backend API running on http://0.0.0.0:${PORT}`);
