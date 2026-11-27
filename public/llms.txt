@@ -2,15 +2,19 @@
 
 > An international sanctuary of hearthside culinary art, wood-fired gastronomy, rare cellar vintages, and luxury architectural suites at 74 Royal Promenade, Luxury Hotel District.
 
-## Overview
-- **Website**: https://mansionaurelia.onrender.com/
-- **Hours**: Monday – Sunday, 10:00 AM – 10:30 PM
-- **Rating**: 4.95 / 5 (Michelin Guide Selected 2026)
-- **Phone**: +1 (800) 888-AURELIA
-- **Email**: concierge@maisonaurelia.com
+Maison Aurelia offers online timed-arrival pre-ordering, table and private suite reservations, and a curated tasting repertoire. Open Monday – Sunday from 10:00 AM – 10:30 PM (4.95 / 5 Michelin Guide Selected 2026).
 
-## Key Capabilities
-- **Timed Arrival Pre-Ordering**: Guests can browse the full dining menu, customize orders, and schedule an exact arrival time for zero-wait service.
-- **Table & Suite Reservations**: Online booking for Candlelight Courtyard, Indoor Grand Hall, and Rooftop Pavilion seating.
-- **Chef's Reserve Signatures**: Prime Wagyu & Truffle Brioche (₹380), Napoli Wood-Fired Mozzarella Burst (₹410), Sovereign Saffron Awadhi Biryani (₹490), White Truffle Tagliatelle (₹420), and 24-Hour Velouté Makhani (₹395).
-- **API Endpoints**: `/api/health`, `/api/orders`, `/api/reservations`, `/api/tables`, `/api/reviews`.
+## Main Pages & Experiences
+- [Home & Chef's Reserve Showcase](https://mansionaurelia.onrender.com/): Interactive chef's reserve tasting preview, four pillars of culinary excellence, and hospitality highlights.
+- [Full Dining Menu & Timed Pre-Order](https://mansionaurelia.onrender.com/#menu): Browse dishes, customize orders, and schedule an exact arrival time for zero-wait service.
+- [Table & Suite Reservations](https://mansionaurelia.onrender.com/#hospitality): Book Candlelight Courtyard, Indoor Grand Hall, or Rooftop Pavilion seating.
+- [Guest Reviews & Acclaim](https://mansionaurelia.onrender.com/#reviews): Verified diner reviews and Michelin Guide / Forbes Travel Guide recognition.
+
+## Signature Dishes
+- [Prime Wagyu & Truffle Brioche (₹380)](https://mansionaurelia.onrender.com/#chef-selection): Double-aged cheddar, charred shallot confit, and black truffle glaze on toasted brioche.
+- [Napoli Wood-Fired Mozzarella Burst (₹410)](https://mansionaurelia.onrender.com/#chef-selection): 48-hour fermented dough with San Marzano reduction and buffalo mozzarella.
+- [Sovereign Saffron Awadhi Biryani (₹490)](https://mansionaurelia.onrender.com/#chef-selection): Slow-simmered Awadhi basmati sealed in terracotta with 24K edible gold leaf.
+
+## Contact & Concierge
+- [Concierge & Location](https://mansionaurelia.onrender.com/#contact): 74 Royal Promenade, Luxury Hotel District · Phone: +1 (800) 888-AURELIA · Email: concierge@maisonaurelia.com
+- [Sitemap](https://mansionaurelia.onrender.com/sitemap.xml): XML sitemap for search engines and automated agents.

@@ -27,14 +27,9 @@ const NotificationsView = lazy(() => import('./components/SecondaryViews').then(
 const RewardsView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.RewardsView })));
 const SettingsView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.SettingsView })));
 import { DISHES } from './data/dishes';
-import { 
-  submitOrderToBackend, 
-  fetchSoldOutDishes, 
-  fetchOrdersFromBackend, 
-  fetchReservationsFromBackend,
-  deleteOrderFromBackend,
-  deleteReservationFromBackend
-} from './lib/api';
+
+// Lazy-load API/Supabase client so vendor-supabase (~227KB) is never loaded on initial landing page render
+const loadApi = () => import('./lib/api');
 
 export default function App() {
   // View mode: 'landing' (First page with aesthetic animations) or 'portal' or 'admin'
@@ -154,17 +149,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetchSoldOutDishes()
+    if (viewMode === 'landing') return;
+    loadApi()
+      .then(api => api.fetchSoldOutDishes())
       .then(ids => {
         if (Array.isArray(ids)) setSoldOutDishIds(ids);
       })
       .catch(err => console.error('Failed to load sold out dishes:', err));
-  }, []);
+  }, [viewMode]);
 
   // Sync customer orders from backend so approvals, cooking, declines, and ready statuses update live
   const syncCustomerOrders = async () => {
     try {
-      const liveOrders = await fetchOrdersFromBackend();
+      const api = await loadApi();
+      const liveOrders = await api.fetchOrdersFromBackend();
       if (Array.isArray(liveOrders) && liveOrders.length > 0) {
         const mapped = liveOrders.map(o => ({
           orderId: o.id || o.orderId,
@@ -189,7 +187,8 @@ export default function App() {
   // Sync customer reservations from backend so manager approvals & declines update in real-time
   const syncCustomerReservations = async () => {
     try {
-      const liveRes = await fetchReservationsFromBackend();
+      const api = await loadApi();
+      const liveRes = await api.fetchReservationsFromBackend();
       let customerDeletedList = [];
       try {
         customerDeletedList = JSON.parse(localStorage.getItem('rk_customer_deleted_res') || '[]');
@@ -222,6 +221,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (viewMode === 'landing') return;
     syncCustomerOrders();
     syncCustomerReservations();
     // Live poll every 8 seconds so customer immediately sees kitchen approvals or declines
@@ -230,7 +230,7 @@ export default function App() {
       syncCustomerReservations();
     }, 8000);
     return () => clearInterval(interval);
-  }, []);
+  }, [viewMode]);
 
   const handleReservationSuccess = (newRes) => {
     setCustomerReservations(prev => {
@@ -247,7 +247,8 @@ export default function App() {
   const handleDeleteCustomerOrder = async (orderId) => {
     setOrders(prev => prev.filter(o => String(o.orderId) !== String(orderId)));
     try {
-      await deleteOrderFromBackend(orderId);
+      const api = await loadApi();
+      await api.deleteOrderFromBackend(orderId);
       showToast(`Order #${orderId} deleted from history`);
     } catch (err) {
       console.error('Failed to delete order:', err);
@@ -293,7 +294,8 @@ export default function App() {
     });
 
     try {
-      await deleteReservationFromBackend(resId, resObj);
+      const api = await loadApi();
+      await api.deleteReservationFromBackend(resId, resObj);
       showToast(`Reservation #${resId} deleted`);
     } catch (err) {
       console.error('Failed to delete reservation:', err);
@@ -418,7 +420,8 @@ export default function App() {
     setIsSuccessModalOpen(true);
 
     // Save order through unified API client and immediately refresh
-    await submitOrderToBackend(orderData);
+    const api = await loadApi();
+    await api.submitOrderToBackend(orderData);
     syncCustomerOrders();
 
     setUserProfile(prev => ({

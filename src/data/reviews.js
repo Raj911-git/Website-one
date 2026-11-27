@@ -36,7 +36,7 @@ export const REVIEWS = [
     location: "Epicurean Critic, Paris",
     rating: 5,
     date: "3 days ago",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
+    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=72&h=72&fm=webp&q=70",
     text: "Maison Aurelia is an ethereal triumph. The 24-hour slow-braised delicacies, the handcrafted truffle tagliatelle, and the candlelit starlight courtyard create an atmosphere that rivals the greatest three-star dining rooms in Europe.",
     verified: true,
     platform: "Michelin Guide Discovery"
@@ -47,7 +47,7 @@ export const REVIEWS = [
     location: "Global Hotelier Review",
     rating: 5,
     date: "1 week ago",
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
+    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=72&h=72&fm=webp&q=70",
     text: "The timed arrival ordering feature is genius. We scheduled our table for 8:15 PM and the moment our party was seated, the sommelier presented our pairings followed by piping hot artisan courses. Flawless execution.",
     verified: true,
     platform: "Forbes Travel Guide"
@@ -58,7 +58,7 @@ export const REVIEWS = [
     location: "London",
     rating: 5,
     date: "2 weeks ago",
-    avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80",
+    avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=72&h=72&fm=webp&q=70",
     text: "Hosted our anniversary celebration in Table 1 (Couple Candlelight). The floral arrangements, private booth intimacy, and attentive staff made it the most memorable dining experience of the year. Absolutely sublime.",
     verified: true,
     platform: "World Luxury Dining"
@@ -69,7 +69,7 @@ export const REVIEWS = [
     location: "Hong Kong",
     rating: 4.9,
     date: "3 weeks ago",
-    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80",
+    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=72&h=72&fm=webp&q=70",
     text: "Artisan wood-fired delicacies, impeccable mocktails, and a dessert repertoire that leaves you speechless. Maison Aurelia sets the global benchmark for modern luxury dining.",
     verified: true,
     platform: "Conde Nast Traveler"

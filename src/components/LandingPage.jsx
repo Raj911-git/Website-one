@@ -99,41 +99,41 @@ export default function LandingPage({
   return (
     <div className="min-h-screen bg-[#0F0904] text-[#FDFBD4] selection:bg-[#C05800] selection:text-[#FDFBD4] relative overflow-hidden font-sans">
       
-      {/* Ambient Background Illumination — blended both palettes */}
-      <div className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-gradient-to-br from-[#C05800]/15 via-[#713600]/10 to-transparent rounded-full blur-[160px] pointer-events-none" />
-      <div className="absolute top-[35%] right-[-8%] w-[500px] h-[500px] bg-gradient-to-bl from-[#2E6F40]/12 via-[#38240D]/15 to-transparent rounded-full blur-[160px] pointer-events-none" />
-      <div className="absolute bottom-[20%] left-[-5%] w-[400px] h-[400px] bg-gradient-to-tr from-[#68BA7F]/8 via-transparent to-transparent rounded-full blur-[140px] pointer-events-none" />
+      {/* Ambient Background Illumination — fast radial gradients with zero blur cost */}
+      <div className="absolute top-0 left-1/4 w-[600px] h-[600px] pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(192,88,0,0.14) 0%, rgba(113,54,0,0.06) 45%, transparent 70%)' }} aria-hidden="true" />
+      <div className="absolute top-[35%] right-[-8%] w-[500px] h-[500px] pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(46,111,64,0.12) 0%, rgba(56,36,13,0.08) 45%, transparent 70%)' }} aria-hidden="true" />
+      <div className="absolute bottom-[20%] left-[-5%] w-[400px] h-[400px] pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(104,186,127,0.08) 0%, transparent 70%)' }} aria-hidden="true" />
 
       {/* =========================================================================
           NAVBAR — Clean, spacious, properly placed brand
          ========================================================================= */}
-      <header className="sticky top-0 z-50 bg-[#0F0904]/85 backdrop-blur-2xl border-b border-[#713600]/30 transition-all">
+      <header className="sticky top-0 z-50 bg-[#0F0904]/95 border-b border-[#713600]/30 transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] sm:h-[80px] flex items-center justify-between">
           
-          {/* Brand Logo — spacious, clean, animated but not cramped */}
-          <div 
+          {/* Brand Logo — spacious, clean, semantic button */}
+          <button 
+            type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-3 sm:gap-4 cursor-pointer group select-none animate-luxury-entrance"
+            className="flex items-center gap-3 sm:gap-4 cursor-pointer group select-none text-left"
           >
             {/* Monogram Badge */}
             <div className="relative">
-              <span className="absolute -inset-1 rounded-xl bg-gradient-to-br from-[#C05800]/50 to-[#713600]/30 blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-              <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-[#38240D] to-[#1E1206] border border-[#C05800]/80 flex items-center justify-center animate-crown-pulse group-hover:scale-105 transition-transform duration-300">
-                <span className="font-cinzel font-black text-xl sm:text-2xl bg-clip-text text-transparent bg-gradient-to-b from-[#FDFBD4] via-[#F5D77F] to-[#C05800] drop-shadow-[0_1px_6px_rgba(192,88,0,0.7)]">
+              <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-[#38240D] to-[#1E1206] border border-[#C05800]/80 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+                <span className="font-cinzel font-black text-xl sm:text-2xl bg-clip-text text-transparent bg-gradient-to-b from-[#FDFBD4] via-[#F5D77F] to-[#C05800]">
                   A
                 </span>
               </div>
             </div>
 
             <div className="flex flex-col">
-              <span className="font-cinzel text-lg sm:text-xl lg:text-2xl font-black tracking-[0.22em] bg-clip-text text-transparent bg-gradient-to-r from-[#FDFBD4] via-[#F5D77F] to-[#F2994A] animate-brand-shimmer drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+              <span className="font-cinzel text-lg sm:text-xl lg:text-2xl font-black tracking-[0.22em] bg-clip-text text-transparent bg-gradient-to-r from-[#FDFBD4] via-[#F5D77F] to-[#F2994A]">
                 MAISON AURELIA
               </span>
               <span className="text-[9px] sm:text-[10px] tracking-[0.3em] uppercase font-semibold text-[#F2994A] group-hover:text-[#FDFBD4] transition-colors">
                 Grand Dining · Rooftop & Suites
               </span>
             </div>
-          </div>
+          </button>
 
           {/* Nav Anchors */}
           <nav aria-label="Primary navigation" className="hidden lg:flex items-center space-x-6 text-xs font-semibold uppercase tracking-[0.14em] text-[#FDFBD4]/80">
@@ -419,27 +419,29 @@ export default function LandingPage({
             {luxurySignatures.map((dish, idx) => (
               <div
                 key={dish.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => setActiveSignatureIdx(idx)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveSignatureIdx(idx); } }}
-                className={`p-4 rounded-xl border transition-all cursor-pointer ${
+                className={`p-4 rounded-xl border transition-all ${
                   activeSignatureIdx === idx
                     ? 'bg-[#1E1206] border-[#C05800]/60 shadow-md'
                     : 'bg-[#0F0904]/90 border-[#38240D] hover:bg-[#1E1206]/70'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1">
-                  <h4 className={`font-serif font-bold text-base ${activeSignatureIdx === idx ? 'text-[#FDFBD4]' : 'text-[#FDFBD4]/85'}`}>
-                    {dish.name}
-                  </h4>
-                  <span className="font-bold text-sm text-[#F2994A]">
-                    {dish.price}
-                  </span>
-                </div>
-                <p className="text-xs text-[#FDFBD4]/75 line-clamp-2 leading-relaxed">
-                  {dish.tagline}
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveSignatureIdx(idx)}
+                  className="w-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F2994A] rounded-lg"
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <h4 className={`font-serif font-bold text-base ${activeSignatureIdx === idx ? 'text-[#FDFBD4]' : 'text-[#FDFBD4]/85'}`}>
+                      {dish.name}
+                    </h4>
+                    <span className="font-bold text-sm text-[#F2994A]">
+                      {dish.price}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#FDFBD4]/75 line-clamp-2 leading-relaxed">
+                    {dish.tagline}
+                  </p>
+                </button>
                 <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#FDFBD4]/75 border-t border-[#38240D]/80 pt-2">
                   <span className="flex items-center gap-1 text-[#F2994A]">
                     <Star size={11} className="fill-[#F2994A]" aria-hidden="true" />
@@ -447,13 +449,12 @@ export default function LandingPage({
                   </span>
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
+                    onClick={() => {
                       const full = DISHES.find(d => d.id === dish.id);
                       if (full) onQuickOrderDish(full);
                       onEnterApp('menu');
                     }}
-                    className="text-[#8FE0A6] hover:text-[#FDFBD4] font-semibold flex items-center gap-1 cursor-pointer"
+                    className="text-[#8FE0A6] hover:text-[#FDFBD4] font-semibold flex items-center gap-1 cursor-pointer px-3 py-1.5 min-h-[32px] rounded-lg hover:bg-[#192B1F]/70 transition"
                   >
                     <span>Order Ahead</span>
                     <ArrowUpRight size={11} aria-hidden="true" />
@@ -517,10 +518,10 @@ export default function LandingPage({
           <div className="lg:col-span-6 grid grid-cols-2 gap-4">
             <div className="rounded-2xl overflow-hidden border border-[#38240D] shadow-xl aspect-[3/4]">
               <img 
-                src="https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&fm=webp&q=75" 
+                src="https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=450&fm=webp&q=65" 
                 alt="Luxury Dining Interior" 
-                width={600}
-                height={800}
+                width={450}
+                height={600}
                 loading="lazy"
                 decoding="async"
                 className="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
@@ -529,10 +530,10 @@ export default function LandingPage({
             <div className="space-y-4">
               <div className="rounded-2xl overflow-hidden border border-[#38240D] shadow-xl aspect-square">
                 <img 
-                  src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&fm=webp&q=75" 
+                  src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=400&fm=webp&q=65" 
                   alt="Wine Cellar Table" 
-                  width={600}
-                  height={600}
+                  width={400}
+                  height={400}
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
@@ -540,10 +541,10 @@ export default function LandingPage({
               </div>
               <div className="rounded-2xl overflow-hidden border border-[#38240D] shadow-xl aspect-square">
                 <img 
-                  src="https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=600&fm=webp&q=75" 
+                  src="https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=400&fm=webp&q=65" 
                   alt="Presidential Suite" 
-                  width={600}
-                  height={600}
+                  width={400}
+                  height={400}
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
@@ -580,7 +581,7 @@ export default function LandingPage({
               className="p-6 rounded-2xl bg-[#1E1206]/80 border border-[#38240D] shadow-lg flex flex-col justify-between space-y-4 hover:border-[#C05800]/40 transition-colors"
             >
               <div className="space-y-3">
-                <div className="flex items-center gap-1 text-[#F2994A]" aria-label="5 out of 5 stars">
+                <div role="img" className="flex items-center gap-1 text-[#F2994A]" aria-label="5 out of 5 stars">
                   {[...Array(5)].map((_, i) => (
                     <Star key={i} size={13} className="fill-[#F2994A]" aria-hidden="true" />
                   ))}
@@ -654,29 +655,6 @@ export default function LandingPage({
         </div>
       </section>
       </main>
-
-      {/* =========================================================================
-          FOOTER (Landing Page specific)
-         ========================================================================= */}
-      <footer className="border-t border-[#38240D] bg-[#0F0904] py-10 px-4 text-center text-xs text-[#FDFBD4]/75 space-y-2">
-        <p className="font-cinzel text-[#FDFBD4]/90 tracking-[0.2em]">
-          MAISON AURELIA · GRAND DINING & SUITES
-        </p>
-        <p>© {new Date().getFullYear()} Maison Aurelia Hospitality Group. All rights reserved.</p>
-        <div className="pt-2 flex items-center justify-center gap-4 text-[11px] text-[#FDFBD4]/80">
-          <span>74 Royal Promenade</span>
-          <span aria-hidden="true">·</span>
-          <span>Concierge: +1 (800) 888-AURELIA</span>
-          <span aria-hidden="true">·</span>
-          <button 
-            type="button"
-            onClick={onOpenAdmin}
-            className="hover:text-[#F2994A] transition cursor-pointer underline"
-          >
-            Staff Portal
-          </button>
-        </div>
-      </footer>
 
     </div>
   );

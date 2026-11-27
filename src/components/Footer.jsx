@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { RESTAURANT_INFO } from '../data/reviews';
 import { MapPin, Phone, Mail, Clock, Heart, Sparkles, ExternalLink } from 'lucide-react';
-import { submitNewsletterToBackend } from '../lib/api';
 
 export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, onOpenLegal }) {
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -10,6 +9,7 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
   const handleSubscribe = async (e) => {
     e.preventDefault();
     if (!newsletterEmail || !newsletterEmail.includes('@')) return;
+    const { submitNewsletterToBackend } = await import('../lib/api');
     await submitNewsletterToBackend(newsletterEmail);
     setSubscribed(true);
     setTimeout(() => {
@@ -38,12 +38,15 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
           </div>
 
           <form onSubmit={handleSubscribe} className="flex w-full md:w-auto items-center gap-2">
+            <label htmlFor="footer-newsletter-email" className="sr-only">Email address</label>
             <input
+              id="footer-newsletter-email"
               type="email"
               required
               value={newsletterEmail}
               onChange={(e) => setNewsletterEmail(e.target.value)}
               placeholder="Enter your email address"
+              aria-label="Email address for Maison Aurelia Gastronomy Club"
               className="px-4 py-2.5 rounded-xl bg-forest-900 border border-forest-700 text-xs text-cream-100 placeholder-cream-400 focus:outline-none focus:ring-1 focus:ring-rust-500 w-full sm:w-64"
             />
             <button
@@ -87,27 +90,27 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
             </h3>
             <ul className="space-y-2 text-xs text-cream-300">
               <li>
-                <button onClick={() => setActiveTab('dashboard')} className="hover:text-cream-100 transition">
+                <button type="button" onClick={() => setActiveTab('dashboard')} className="hover:text-cream-100 transition py-1">
                   Home & Dashboard
                 </button>
               </li>
               <li>
-                <button onClick={() => setActiveTab('menu')} className="hover:text-cream-100 transition">
+                <button type="button" onClick={() => setActiveTab('menu')} className="hover:text-cream-100 transition py-1">
                   Full Dining Menu
                 </button>
               </li>
               <li>
-                <button onClick={() => setActiveTab('favorites')} className="hover:text-cream-100 transition">
+                <button type="button" onClick={() => setActiveTab('favorites')} className="hover:text-cream-100 transition py-1">
                   Your Favorites & Wishlist
                 </button>
               </li>
               <li>
-                <button onClick={onOpenReservation} className="hover:text-cream-100 transition">
+                <button type="button" onClick={onOpenReservation} className="hover:text-cream-100 transition py-1">
                   Reserve a Table
                 </button>
               </li>
               <li>
-                <button onClick={() => setActiveTab('reviews')} className="hover:text-cream-100 transition">
+                <button type="button" onClick={() => setActiveTab('reviews')} className="hover:text-cream-100 transition py-1">
                   Customer Reviews
                 </button>
               </li>
@@ -140,17 +143,17 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
             </h3>
             <div className="space-y-2.5 text-xs text-cream-300">
               <div className="flex items-start gap-2">
-                <MapPin size={14} className="text-amber-400 flex-shrink-0 mt-0.5" />
+                <MapPin size={14} className="text-amber-400 flex-shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{RESTAURANT_INFO.address}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Phone size={14} className="text-amber-400 flex-shrink-0" />
+                <Phone size={14} className="text-amber-400 flex-shrink-0" aria-hidden="true" />
                 <a href={`tel:${RESTAURANT_INFO.phone}`} className="hover:text-white transition">
                   {RESTAURANT_INFO.phone}
                 </a>
               </div>
               <div className="flex items-center gap-2">
-                <Mail size={14} className="text-amber-400 flex-shrink-0" />
+                <Mail size={14} className="text-amber-400 flex-shrink-0" aria-hidden="true" />
                 <span>{RESTAURANT_INFO.email}</span>
               </div>
               <div className="pt-2">
@@ -200,8 +203,9 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
           <div className="flex items-center gap-4">
             {onOpenAdmin && (
               <button 
+                type="button"
                 onClick={onOpenAdmin}
-                className="hover:text-cream-200 transition text-xs flex items-center gap-1 cursor-pointer underline text-cream-400"
+                className="hover:text-cream-200 transition text-xs flex items-center gap-1 cursor-pointer underline text-cream-400 py-1"
               >
                 🔒 Staff & Kitchen Admin (PIN: 1419)
               </button>

@@ -25,7 +25,7 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
       prep: '18 min',
       calories: '620 kcal',
       chef: 'Chef Laurent V.',
-      image: '/images/real_3d_burger.jpg',
+      image: '/images/real_3d_burger.webp',
       pairing: 'Vintage Merlot 2018',
       accents: 'Fresh Brioche · Truffle Glaze · Aged Cheddar'
     },
@@ -40,7 +40,7 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
       prep: '14 min',
       calories: '740 kcal',
       chef: 'Chef Matteo R.',
-      image: '/images/real_3d_pizza.jpg',
+      image: '/images/real_3d_pizza.webp',
       pairing: 'Barolo Riserva 2017',
       accents: '48h Fermented Dough · San Marzano · Buffalo Mozzarella'
     },
@@ -55,7 +55,7 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
       prep: '25 min',
       calories: '580 kcal',
       chef: 'Master Chef Tariq',
-      image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=1000&q=80',
+      image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=640&fm=webp&q=70',
       pairing: 'Grand Champagne Brut',
       accents: '24K Gold Leaf · Royal Awadhi Spices · Terracotta Dum'
     }
@@ -75,9 +75,9 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
   return (
     <div className="relative w-full rounded-3xl overflow-hidden bg-gradient-to-b from-[#221307] via-[#160D05] to-[#0A0502] border border-[#713600]/40 shadow-2xl p-4 sm:p-5">
       
-      {/* Top Ambient Glow */}
-      <div className="absolute top-0 right-1/4 w-72 h-72 bg-[#C05800]/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/4 w-60 h-60 bg-[#2E6F40]/10 rounded-full blur-3xl pointer-events-none" />
+      {/* Top Ambient Glow (lightweight radial gradients, zero blur cost) */}
+      <div className="absolute top-0 right-1/4 w-72 h-72 pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(192,88,0,0.16) 0%, transparent 70%)' }} aria-hidden="true" />
+      <div className="absolute bottom-0 left-1/4 w-60 h-60 pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(46,111,64,0.12) 0%, transparent 70%)' }} aria-hidden="true" />
 
       {/* Header Pill & Tabs */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 mb-4">
