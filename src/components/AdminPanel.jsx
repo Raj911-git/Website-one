@@ -30,7 +30,11 @@ import {
   Sliders,
   Store,
   Palette,
-  Save
+  Save,
+  TrendingUp,
+  BarChart3,
+  Award,
+  PieChart
 } from 'lucide-react';
 import { 
   fetchOrdersFromBackend, 
@@ -47,7 +51,8 @@ import {
   clearCompletedOrdersFromBackend,
   clearCompletedReservationsFromBackend,
   fetchRestaurantConfig,
-  saveRestaurantConfig
+  saveRestaurantConfig,
+  fetchRestaurantAnalytics
 } from '../lib/api';
 import { useRestaurantConfig } from '../config/RestaurantConfigContext';
 import { DISHES } from '../data/dishes';
@@ -126,7 +131,21 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
   const [pinError, setPinError] = useState('');
 
   // Active admin tab
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'reservations' | 'tables' | 'menu'
+  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'reservations' | 'tables' | 'menu' | 'settings' | 'analytics'
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
+
+  // Load analytics when analytics tab is opened
+  useEffect(() => {
+    if (activeTab === 'analytics') {
+      setIsLoadingAnalytics(true);
+      fetchRestaurantAnalytics()
+        .then(data => {
+          if (data) setAnalyticsData(data);
+        })
+        .finally(() => setIsLoadingAnalytics(false));
+    }
+  }, [activeTab]);
 
   // Data state
   const [orders, setOrders] = useState([]);
@@ -1116,6 +1135,18 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
           >
             <Sliders size={16} />
             <span>Restaurant Branding & Profile</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('analytics')}
+            className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
+              activeTab === 'analytics'
+                ? 'border-rust-500 text-rust-400 font-bold'
+                : 'border-transparent text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <BarChart3 size={16} />
+            <span>Revenue & Operations Intelligence</span>
           </button>
         </div>
 
@@ -2158,6 +2189,121 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
                 </div>
               </form>
             </div>
+          </div>
+        )}
+
+        {/* =====================================================================
+            TAB 6: REVENUE & OPERATIONS INTELLIGENCE
+           ===================================================================== */}
+        {activeTab === 'analytics' && (
+          <div className="space-y-6">
+            {isLoadingAnalytics && !analyticsData ? (
+              <div className="p-12 text-center text-stone-400 font-serif">
+                Calculating revenue intelligence and order metrics...
+              </div>
+            ) : analyticsData ? (
+              <div className="space-y-6">
+                {/* 4 Financial & Fulfilment KPI Cards */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-sm space-y-1">
+                    <span className="text-[11px] text-stone-400 uppercase font-semibold block">Today's Revenue</span>
+                    <span className="font-serif text-2xl sm:text-3xl font-bold text-emerald-400 block">
+                      ₹{analyticsData.todayRevenue}
+                    </span>
+                    <span className="text-[10px] text-stone-500">Live fresh shift</span>
+                  </div>
+
+                  <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-sm space-y-1">
+                    <span className="text-[11px] text-stone-400 uppercase font-semibold block">Weekly (7 Days)</span>
+                    <span className="font-serif text-2xl sm:text-3xl font-bold text-cream-50 block">
+                      ₹{analyticsData.weeklyRevenue}
+                    </span>
+                    <span className="text-[10px] text-stone-500">Rolling 7-day period</span>
+                  </div>
+
+                  <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-sm space-y-1">
+                    <span className="text-[11px] text-stone-400 uppercase font-semibold block">Monthly (30 Days)</span>
+                    <span className="font-serif text-2xl sm:text-3xl font-bold text-amber-300 block">
+                      ₹{analyticsData.monthlyRevenue}
+                    </span>
+                    <span className="text-[10px] text-stone-500">Rolling 30-day period</span>
+                  </div>
+
+                  <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-sm space-y-1">
+                    <span className="text-[11px] text-stone-400 uppercase font-semibold block">Lifetime Revenue</span>
+                    <span className="font-serif text-2xl sm:text-3xl font-bold text-rust-400 block">
+                      ₹{analyticsData.lifetimeRevenue}
+                    </span>
+                    <span className="text-[10px] text-stone-500">From {analyticsData.totalOrders} total orders</span>
+                  </div>
+                </div>
+
+                {/* Operations & Average Order Health */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-2">
+                    <span className="text-xs text-stone-400 uppercase font-bold tracking-wider block">Average Order Value (AOV)</span>
+                    <span className="font-serif text-3xl font-bold text-purple-300 block">
+                      ₹{analyticsData.averageOrderValue}
+                    </span>
+                    <p className="text-[11px] text-stone-500">
+                      Calculated across all fulfilled and active orders.
+                    </p>
+                  </div>
+
+                  <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-2">
+                    <span className="text-xs text-stone-400 uppercase font-bold tracking-wider block">Fulfillment Ratio</span>
+                    <span className="font-serif text-3xl font-bold text-emerald-400 block">
+                      {analyticsData.fulfillmentRate}%
+                    </span>
+                    <p className="text-[11px] text-stone-500">
+                      {analyticsData.completedOrders} completed vs {analyticsData.declinedOrders} declined.
+                    </p>
+                  </div>
+
+                  <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-2">
+                    <span className="text-xs text-stone-400 uppercase font-bold tracking-wider block">Table Reservations</span>
+                    <span className="font-serif text-3xl font-bold text-amber-400 block">
+                      {analyticsData.totalReservations} Bookings
+                    </span>
+                    <p className="text-[11px] text-stone-500">
+                      Lifetime recorded table and suite reservations.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Top 5 Signature Dishes */}
+                <div className="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-3">
+                  <h4 className="font-bold text-stone-200 uppercase tracking-wider text-xs flex items-center gap-2">
+                    <Award size={15} className="text-rust-400" />
+                    <span>Top 5 Most Popular Dishes Ordered</span>
+                  </h4>
+
+                  {analyticsData.topDishes?.length > 0 ? (
+                    <div className="space-y-2.5">
+                      {analyticsData.topDishes.map((dish, i) => (
+                        <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-stone-950 border border-stone-800/80 text-xs">
+                          <div className="flex items-center gap-3">
+                            <span className="w-6 h-6 rounded-lg bg-rust-500/20 text-rust-400 flex items-center justify-center font-bold text-[11px]">
+                              #{i + 1}
+                            </span>
+                            <span className="font-bold text-cream-100">{dish.name}</span>
+                          </div>
+                          <span className="font-mono text-stone-400 font-bold">
+                            {dish.count} ordered
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-stone-500">No dish order history recorded yet.</p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="p-8 text-center text-stone-500">
+                Failed to load analytics data.
+              </div>
+            )}
           </div>
         )}
 

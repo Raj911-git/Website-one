@@ -111,6 +111,20 @@ export async function saveRestaurantConfig(configData) {
   return { success: false };
 }
 
+// Fetch Restaurant Analytics & Financial Overview
+export async function fetchRestaurantAnalytics() {
+  try {
+    const res = await fetch('/api/analytics');
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.metrics) return data.metrics;
+    }
+  } catch (err) {
+    console.warn('[API] Analytics fetch notice:', err);
+  }
+  return null;
+}
+
 export async function submitContactToBackend(contactData) {
   try {
     const res = await fetch('/api/contact', {

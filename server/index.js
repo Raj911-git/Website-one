@@ -221,6 +221,112 @@ app.post('/api/restaurant/config', async (req, res) => {
 });
 
 // =========================================================================
+// 1C. RESTAURANT ANALYTICS & REVENUE INTELLIGENCE ENDPOINT
+// =========================================================================
+app.get('/api/analytics', (req, res) => {
+  try {
+    const ordersList = readLocalBackup('orders.json');
+    const reservationsList = readLocalBackup('reservations.json');
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    const sevenDaysAgoStr = sevenDaysAgo.toISOString().slice(0, 10);
+
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().slice(0, 10);
+
+    let todayRevenue = 0;
+    let weeklyRevenue = 0;
+    let monthlyRevenue = 0;
+    let lifetimeRevenue = 0;
+
+    let totalOrders = ordersList.length;
+    let completedOrders = 0;
+    let activeOrders = 0;
+    let declinedOrders = 0;
+
+    const dishPopularityMap = {};
+    const hourlyOrdersMap = {};
+
+    ordersList.forEach(order => {
+      const s = (order.status || '').toLowerCase();
+      const isDeclined = s.includes('decline') || s.includes('cancel');
+      const isCompleted = s.includes('completed') || s.includes('served');
+      const amount = Number(order.grand_total || order.grandTotal || 0);
+      const dateStr = (order.receivedAt || order.created_at || '').slice(0, 10) || todayStr;
+
+      if (isDeclined) {
+        declinedOrders += 1;
+      } else {
+        lifetimeRevenue += amount;
+        if (dateStr === todayStr) todayRevenue += amount;
+        if (dateStr >= sevenDaysAgoStr) weeklyRevenue += amount;
+        if (dateStr >= thirtyDaysAgoStr) monthlyRevenue += amount;
+
+        if (isCompleted) completedOrders += 1;
+        else activeOrders += 1;
+      }
+
+      // Track item popularity
+      if (typeof order.items === 'string') {
+        order.items.split('·').forEach(itemStr => {
+          const match = itemStr.match(/^(\d+)x\s+(.+?)\s+\(/);
+          if (match) {
+            const qty = Number(match[1]);
+            const name = match[2].trim();
+            dishPopularityMap[name] = (dishPopularityMap[name] || 0) + qty;
+          }
+        });
+      }
+
+      // Track peak ordering hour
+      if (order.order_time) {
+        const hourMatch = order.order_time.match(/(\d{1,2}):\d{2}\s+(AM|PM)/i);
+        if (hourMatch) {
+          const hourKey = `${hourMatch[1]} ${hourMatch[2].toUpperCase()}`;
+          hourlyOrdersMap[hourKey] = (hourlyOrdersMap[hourKey] || 0) + 1;
+        }
+      }
+    });
+
+    const topDishes = Object.entries(dishPopularityMap)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    const validOrderCount = (completedOrders + activeOrders) || 1;
+    const averageOrderValue = Math.round(lifetimeRevenue / validOrderCount);
+    const fulfillmentRate = totalOrders > 0 
+      ? Math.round((completedOrders / totalOrders) * 100) 
+      : 100;
+
+    res.json({
+      success: true,
+      metrics: {
+        todayRevenue,
+        weeklyRevenue,
+        monthlyRevenue,
+        lifetimeRevenue,
+        totalOrders,
+        completedOrders,
+        activeOrders,
+        declinedOrders,
+        averageOrderValue,
+        fulfillmentRate,
+        totalReservations: reservationsList.length,
+        topDishes,
+        hourlyOrdersMap
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to compute analytics' });
+  }
+});
+
+// =========================================================================
 // 2. ORDERS ENDPOINT (Clean Formatted Items + Single Insert)
 // =========================================================================
 app.post('/api/orders', async (req, res) => {
