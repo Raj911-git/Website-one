@@ -527,6 +527,20 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
   const dateFilteredReservations = reservations.filter(isReservationInDate);
 
   // Helper stats (Date-sensitive so each morning starts fresh)
+  const isChef = staffUser?.role === 'kitchen_staff';
+
+  const readyOrdersCount = dateFilteredOrders.filter(o => {
+    const s = (o.status || '').toLowerCase();
+    return s.includes('ready');
+  }).length;
+
+  // Guard chef to only allowed tabs ('orders' or 'menu')
+  useEffect(() => {
+    if (isChef && activeTab !== 'orders' && activeTab !== 'menu') {
+      setActiveTab('orders');
+    }
+  }, [isChef, activeTab]);
+
   const pendingOrdersCount = dateFilteredOrders.filter(o => {
     const s = (o.status || '').toLowerCase();
     return s.includes('pending') || s.includes('inquiry');
@@ -752,20 +766,25 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-stone-900 border border-amber-500/50 flex items-center justify-center font-cinzel text-amber-300 font-bold text-lg shadow-sm">
-              A
+            <div className={`w-10 h-10 rounded-xl bg-stone-900 border flex items-center justify-center font-bold text-lg shadow-sm ${
+              isChef ? 'border-amber-500/70 text-amber-300' : 'border-amber-500/50 text-amber-300 font-cinzel'
+            }`}>
+              {isChef ? <ChefHat size={22} className="text-amber-400" /> : 'A'}
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-cinzel font-bold text-cream-50 text-base sm:text-lg tracking-wider">
-                  MAISON AURELIA OPS
+                  {isChef ? 'KITCHEN DISPLAY (KDS)' : 'MAISON AURELIA OPS'}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 text-[10px] font-bold border border-emerald-800 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" /> Live
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1 ${
+                  isChef ? 'bg-amber-950 text-amber-400 border-amber-800' : 'bg-emerald-950 text-emerald-400 border-emerald-800'
+                }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full animate-ping ${isChef ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                  {isChef ? 'Station Active' : 'Live Operations'}
                 </span>
               </div>
               <p className="text-[11px] text-stone-400">
-                Grand Dining & Luxury Suites · Order & Reservation Concierge
+                {isChef ? 'Executive Chef Station · Real-time Cooking Line & 86\'d Availability' : 'Grand Dining & Luxury Suites · Order & Reservation Concierge'}
               </p>
             </div>
           </div>
@@ -793,10 +812,14 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
 
             {/* Staff Role Badge */}
             {staffUser && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-stone-800 border border-stone-700 text-stone-300 text-xs font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs font-semibold ${
+                isChef 
+                  ? 'bg-amber-950/40 border-amber-700/60 text-amber-300' 
+                  : 'bg-stone-800 border-stone-700 text-stone-300'
+              }`}>
+                {isChef ? <ChefHat size={13} className="text-amber-400" /> : <span className="w-2 h-2 rounded-full bg-emerald-400" />}
                 <span>{staffUser.fullName}</span>
-                <span className="text-[10px] text-rust-400 uppercase font-mono">({staffUser.role})</span>
+                <span className="text-[10px] text-rust-400 uppercase font-mono">({isChef ? 'KITCHEN KDS' : 'MANAGER'})</span>
               </span>
             )}
 
@@ -1031,7 +1054,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
 
         {/* 4 Operations KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {/* 1. Pending Approvals */}
+          {/* Card 1: Pending Approvals / Inquiries */}
           <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
             <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-bold ${
               pendingOrdersCount > 0 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40 animate-pulse' : 'bg-stone-800 text-stone-400'
@@ -1040,7 +1063,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             </div>
             <div>
               <span className="text-[11px] text-stone-400 uppercase tracking-wider font-semibold block">
-                Pending Inquiries
+                {isChef ? 'Incoming KDS Orders' : 'Pending Inquiries'}
               </span>
               <span className="font-serif text-2xl font-bold text-amber-400">
                 {pendingOrdersCount} {pendingOrdersCount === 1 ? 'Order' : 'Orders'}
@@ -1048,14 +1071,14 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             </div>
           </div>
 
-          {/* 2. Cooking in Kitchen */}
+          {/* Card 2: Cooking in Kitchen */}
           <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
             <div className="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold">
               <Flame size={24} />
             </div>
             <div>
               <span className="text-[11px] text-stone-400 uppercase tracking-wider font-semibold block">
-                Cooking in Kitchen
+                {isChef ? 'Cooking on Line' : 'Cooking in Kitchen'}
               </span>
               <span className="font-serif text-2xl font-bold text-emerald-400">
                 {cookingOrdersCount} Active
@@ -1063,38 +1086,72 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             </div>
           </div>
 
-          {/* 3. Table Reservations */}
-          <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
-            <div className="w-12 h-12 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center font-bold">
-              <Calendar size={24} />
+          {/* Card 3: Ready for Pickup (Chef) OR Table Requests (Manager) */}
+          {isChef ? (
+            <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center font-bold">
+                <ChefHat size={24} />
+              </div>
+              <div>
+                <span className="text-[11px] text-stone-400 uppercase tracking-wider font-semibold block">
+                  Ready for Pickup
+                </span>
+                <span className="font-serif text-2xl font-bold text-purple-300">
+                  {readyOrdersCount} Ready
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="text-[11px] text-stone-400 uppercase tracking-wider font-semibold block">
-                Table Requests
-              </span>
-              <span className="font-serif text-2xl font-bold text-purple-300">
-                {pendingResCount} Pending ({dateFilteredReservations.length} shift)
-              </span>
+          ) : (
+            <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center font-bold">
+                <Calendar size={24} />
+              </div>
+              <div>
+                <span className="text-[11px] text-stone-400 uppercase tracking-wider font-semibold block">
+                  Table Requests
+                </span>
+                <span className="font-serif text-2xl font-bold text-purple-300">
+                  {pendingResCount} Pending ({dateFilteredReservations.length} shift)
+                </span>
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* 4. Total Sales */}
-          <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
-            <div className="w-12 h-12 rounded-xl bg-rust-500/20 text-rust-400 border border-rust-500/30 flex items-center justify-center font-bold">
-              <DollarSign size={24} />
+          {/* Card 4: 86'd Dishes (Chef) OR Shift Revenue (Manager) */}
+          {isChef ? (
+            <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
+              <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-bold ${
+                soldOutIds.length > 0 ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40' : 'bg-stone-800 text-stone-400'
+              }`}>
+                <UtensilsCrossed size={24} />
+              </div>
+              <div>
+                <span className="text-[11px] text-stone-400 uppercase tracking-wider font-semibold block">
+                  86'd / Sold Out
+                </span>
+                <span className={`font-serif text-2xl font-bold ${soldOutIds.length > 0 ? 'text-rose-400' : 'text-cream-50'}`}>
+                  {soldOutIds.length} {soldOutIds.length === 1 ? 'Dish' : 'Dishes'}
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="text-[11px] text-stone-400 uppercase tracking-wider font-semibold block">
-                {dateFilter === 'today' ? "Today's Revenue" : 'Shift Revenue'}
-              </span>
-              <span className="font-serif text-2xl font-bold text-cream-50">
-                ₹{totalRevenue}
-              </span>
+          ) : (
+            <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-rust-500/20 text-rust-400 border border-rust-500/30 flex items-center justify-center font-bold">
+                <DollarSign size={24} />
+              </div>
+              <div>
+                <span className="text-[11px] text-stone-400 uppercase tracking-wider font-semibold block">
+                  {dateFilter === 'today' ? "Today's Revenue" : 'Shift Revenue'}
+                </span>
+                <span className="font-serif text-2xl font-bold text-cream-50">
+                  ₹{totalRevenue}
+                </span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Tab Navigation */}
+        {/* Tab Navigation (Role-Filtered: Chef sees KDS + 86'd Menu; Manager sees all 6 modules) */}
         <div className="flex border-b border-stone-800 gap-2 sm:gap-4 overflow-x-auto pb-1 text-xs sm:text-sm font-semibold">
           <button
             onClick={() => setActiveTab('orders')}
@@ -1105,7 +1162,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             }`}
           >
             <ChefHat size={16} />
-            <span>Kitchen & Order Inquiries</span>
+            <span>{isChef ? 'Kitchen Display System (KDS)' : 'Kitchen & Order Inquiries'}</span>
             {pendingOrdersCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-amber-500 text-stone-950 font-bold text-[10px] animate-pulse">
                 {pendingOrdersCount}
@@ -1118,45 +1175,52 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             )}
           </button>
 
-          <button
-            onClick={() => setActiveTab('reservations')}
-            className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
-              activeTab === 'reservations'
-                ? 'border-rust-500 text-rust-400 font-bold'
-                : 'border-transparent text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            <Users size={16} />
-            <span>Table Reservations</span>
-            {pendingResCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-purple-500 text-stone-950 font-bold text-[10px]">
-                {pendingResCount}
-              </span>
-            )}
-            {otherDatePendingReservations.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/50 text-purple-300 font-bold text-[10px] animate-pulse" title="Pending table reservations on other dates">
-                +{otherDatePendingReservations.length} other date{otherDatePendingReservations.length > 1 ? 's' : ''}
-              </span>
-            )}
-          </button>
+          {/* Manager Only: Table Reservations */}
+          {!isChef && (
+            <button
+              onClick={() => setActiveTab('reservations')}
+              className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
+                activeTab === 'reservations'
+                  ? 'border-rust-500 text-rust-400 font-bold'
+                  : 'border-transparent text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <Users size={16} />
+              <span>Table Reservations</span>
+              {pendingResCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-purple-500 text-stone-950 font-bold text-[10px]">
+                  {pendingResCount}
+                </span>
+              )}
+              {otherDatePendingReservations.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/50 text-purple-300 font-bold text-[10px] animate-pulse" title="Pending table reservations on other dates">
+                  +{otherDatePendingReservations.length} other date{otherDatePendingReservations.length > 1 ? 's' : ''}
+                </span>
+              )}
+            </button>
+          )}
 
-          <button
-            onClick={() => setActiveTab('tables')}
-            className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
-              activeTab === 'tables'
-                ? 'border-rust-500 text-rust-400 font-bold'
-                : 'border-transparent text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            <UtensilsCrossed size={16} />
-            <span>Tables & Floor Plan</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-              availableTablesCount > 0 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400'
-            }`}>
-              {availableTablesCount}/10 Available
-            </span>
-          </button>
+          {/* Manager Only: Tables & Floor Plan */}
+          {!isChef && (
+            <button
+              onClick={() => setActiveTab('tables')}
+              className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
+                activeTab === 'tables'
+                  ? 'border-rust-500 text-rust-400 font-bold'
+                  : 'border-transparent text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <UtensilsCrossed size={16} />
+              <span>Tables & Floor Plan</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                availableTablesCount > 0 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400'
+              }`}>
+                {availableTablesCount}/10 Available
+              </span>
+            </button>
+          )}
 
+          {/* Chef & Manager: Menu & 86'd Items */}
           <button
             onClick={() => setActiveTab('menu')}
             className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
@@ -1166,32 +1230,38 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             }`}
           >
             <UtensilsCrossed size={16} />
-            <span>Menu & "Sold Out" Toggle ({soldOutIds.length} 86'd)</span>
+            <span>{isChef ? "86'd Dishes & Stock" : 'Menu & "Sold Out" Toggle'} ({soldOutIds.length} 86'd)</span>
           </button>
 
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
-              activeTab === 'settings'
-                ? 'border-rust-500 text-rust-400 font-bold'
-                : 'border-transparent text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            <Sliders size={16} />
-            <span>Restaurant Branding & Profile</span>
-          </button>
+          {/* Manager Only: Restaurant Branding & Profile Settings */}
+          {!isChef && (
+            <button
+              onClick={() => setActiveTab('settings')}
+              className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
+                activeTab === 'settings'
+                  ? 'border-rust-500 text-rust-400 font-bold'
+                  : 'border-transparent text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <Sliders size={16} />
+              <span>Restaurant Branding & Profile</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setActiveTab('analytics')}
-            className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
-              activeTab === 'analytics'
-                ? 'border-rust-500 text-rust-400 font-bold'
-                : 'border-transparent text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            <BarChart3 size={16} />
-            <span>Revenue & Operations Intelligence</span>
-          </button>
+          {/* Manager Only: Revenue & Operations Intelligence */}
+          {!isChef && (
+            <button
+              onClick={() => setActiveTab('analytics')}
+              className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
+                activeTab === 'analytics'
+                  ? 'border-rust-500 text-rust-400 font-bold'
+                  : 'border-transparent text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <BarChart3 size={16} />
+              <span>Revenue & Operations Intelligence</span>
+            </button>
+          )}
         </div>
 
         {/* =====================================================================
@@ -1228,15 +1298,17 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleClearCompletedOrders}
-                  title="Delete completed and declined orders from history"
-                  className="px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-rose-950/80 text-stone-300 hover:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition border border-stone-700 hover:border-rose-800 cursor-pointer"
-                >
-                  <Trash2 size={13} />
-                  <span>Clear Completed</span>
-                </button>
+                {!isChef && (
+                  <button
+                    type="button"
+                    onClick={handleClearCompletedOrders}
+                    title="Delete completed and declined orders from history"
+                    className="px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-rose-950/80 text-stone-300 hover:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition border border-stone-700 hover:border-rose-800 cursor-pointer"
+                  >
+                    <Trash2 size={13} />
+                    <span>Clear Completed</span>
+                  </button>
+                )}
                 <span className="text-[11px] text-stone-500 hidden sm:inline">
                   Auto-syncs 12s
                 </span>
@@ -1379,14 +1451,14 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
                               className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer active:scale-95"
                             >
                               <Check size={15} />
-                              <span>{pendingActionIds.has(String(order.id)) ? 'Updating...' : 'Approve & Start Cooking'}</span>
+                              <span>{pendingActionIds.has(String(order.id)) ? 'Updating...' : (isChef ? '👨‍🍳 Accept & Fire' : 'Approve & Start Cooking')}</span>
                             </button>
                             <button
                               type="button"
                               disabled={pendingActionIds.has(String(order.id))}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                const reason = window.prompt('Decline Reason (Optional):', 'Kitchen at peak capacity');
+                                const reason = window.prompt(isChef ? 'Decline Reason (e.g. 86\'d / Kitchen Capacity):' : 'Decline Reason (Optional):', 'Kitchen at peak capacity');
                                 if (reason !== null) {
                                   handleUpdateOrderStatus(order.id, `Declined (${reason.trim() || 'Kitchen Full'})`);
                                 }
@@ -1402,22 +1474,24 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
                                 e.stopPropagation();
                                 handlePrintKOT(order);
                               }}
-                              title="View & Print Official Invoice / KOT"
+                              title={isChef ? "Print Kitchen Order Ticket (KOT)" : "View & Print Official Invoice / KOT"}
                               className="p-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white transition border border-stone-700 cursor-pointer"
                             >
                               <Printer size={15} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteOrder(order.id);
-                              }}
-                              title="Delete Order Record"
-                              className="p-2.5 rounded-xl bg-stone-800 hover:bg-rose-950/80 text-stone-400 hover:text-rose-400 transition border border-stone-700 hover:border-rose-800 cursor-pointer"
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                            {!isChef && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteOrder(order.id);
+                                }}
+                                title="Delete Order Record"
+                                className="p-2.5 rounded-xl bg-stone-800 hover:bg-rose-950/80 text-stone-400 hover:text-rose-400 transition border border-stone-700 hover:border-rose-800 cursor-pointer"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1437,7 +1511,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
                             </span>
 
                             <div className="flex items-center gap-1.5">
-                              {isDeclined && (
+                              {isDeclined && !isChef && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -1458,7 +1532,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
                                   }}
                                   className="px-2.5 py-1 rounded-lg bg-purple-900 hover:bg-purple-800 text-purple-200 text-xs font-semibold transition cursor-pointer"
                                 >
-                                  Mark Ready
+                                  {isChef ? '🛎️ Ready for Server' : 'Mark Ready'}
                                 </button>
                               )}
                               {isReady && (
@@ -1470,7 +1544,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
                                   }}
                                   className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-semibold transition cursor-pointer"
                                 >
-                                  Complete
+                                  {isChef ? '✅ Picked Up' : 'Complete'}
                                 </button>
                               )}
                               <button
@@ -1479,23 +1553,25 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
                                   e.stopPropagation();
                                   handlePrintKOT(order);
                                 }}
-                                title="View & Print Official Invoice / KOT"
+                                title={isChef ? "Print Kitchen Order Ticket (KOT)" : "View & Print Official Invoice / KOT"}
                                 className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white text-xs font-semibold flex items-center gap-1 transition cursor-pointer border border-stone-700"
                               >
                                 <Printer size={13} />
-                                <span>Invoice / KOT</span>
+                                <span>{isChef ? 'Print KOT' : 'Invoice / KOT'}</span>
                               </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleDeleteOrder(order.id);
-                                }}
-                                title="Delete Order Record"
-                                className="p-1.5 rounded-lg bg-stone-800 hover:bg-rose-950/80 text-stone-400 hover:text-rose-400 border border-stone-700 hover:border-rose-800 transition cursor-pointer"
-                              >
-                                <Trash2 size={13} />
-                              </button>
+                              {!isChef && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteOrder(order.id);
+                                  }}
+                                  title="Delete Order Record"
+                                  className="p-1.5 rounded-lg bg-stone-800 hover:bg-rose-950/80 text-stone-400 hover:text-rose-400 border border-stone-700 hover:border-rose-800 transition cursor-pointer"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              )}
                             </div>
                           </div>
                         )}
