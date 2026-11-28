@@ -27,6 +27,23 @@ app.use((req, res, next) => {
 app.use(cors());
 app.use(express.json());
 
+// =========================================================================
+// TENANT RESOLUTION & ISOLATION MIDDLEWARE
+// =========================================================================
+// Resolves tenant by header 'x-restaurant-id' or 'x-restaurant-slug',
+// query parameter '?restaurant_id=', or defaults to Maison Aurelia.
+const DEFAULT_RESTAURANT_ID = '00000000-0000-0000-0000-000000000001';
+const DEFAULT_RESTAURANT_SLUG = 'maison-aurelia';
+
+app.use((req, res, next) => {
+  const reqTenantId = req.headers['x-restaurant-id'] || req.query.restaurant_id || req.body?.restaurant_id;
+  const reqTenantSlug = req.headers['x-restaurant-slug'] || req.query.restaurant_slug || req.body?.restaurant_slug;
+
+  req.restaurantId = String(reqTenantId || DEFAULT_RESTAURANT_ID);
+  req.restaurantSlug = String(reqTenantSlug || DEFAULT_RESTAURANT_SLUG);
+  next();
+});
+
 // Load Supabase credentials from .env if present
 const envPath = path.resolve(__dirname, '../.env');
 let supabaseUrl = 'https://dmqoqlujyeztaqchihht.supabase.co';
@@ -89,11 +106,85 @@ function isDuplicateSubmit(key) {
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'online',
-    service: 'Maison Aurelia Backend API',
+    service: 'Maison Aurelia & Restaurant SaaS Platform API',
+    tenant: {
+      id: req.restaurantId,
+      slug: req.restaurantSlug
+    },
     supabaseConnected: Boolean(supabaseUrl && supabaseAnonKey),
     projectUrl: supabaseUrl,
     timestamp: new Date().toISOString()
   });
+});
+
+// =========================================================================
+// 1B. RESTAURANT TENANT CONFIGURATION ENDPOINTS
+// =========================================================================
+const defaultTenantProfile = {
+  id: DEFAULT_RESTAURANT_ID,
+  slug: DEFAULT_RESTAURANT_SLUG,
+  name: 'Maison Aurelia',
+  subtitle: 'Grand Dining, Rooftop Lounge & Luxury Suites',
+  tagline: 'Where Epicurean Mastery Meets Grand Hospitality',
+  currency: '₹',
+  contact: {
+    phone: '+1 (800) 888-AURELIA',
+    mobile: '+91 98200 12345',
+    whatsapp: '+91 98200 12345',
+    email: 'concierge@maisonaurelia.com',
+    address: '74 Royal Promenade, Luxury Hotel District',
+    city: 'Metropolis'
+  },
+  hours: {
+    days: 'Monday – Sunday',
+    open: '10:00 AM',
+    close: '10:30 PM',
+    kitchenCloses: '10:00 PM'
+  },
+  branding: {
+    palette: 'luxury-amber',
+    logoLetter: 'A',
+    primaryColor: '#C05800',
+    backgroundColor: '#0F0904'
+  },
+  settings: {
+    allowScheduledOrders: true,
+    allowTableReservations: true,
+    gstPercentage: 5,
+    requirePhone: true
+  }
+};
+
+app.get('/api/restaurant/config', async (req, res) => {
+  try {
+    const slug = req.query.slug || req.restaurantSlug;
+    const { data, error } = await supabase
+      .from('restaurants')
+      .select('*')
+      .eq('slug', slug)
+      .single();
+
+    if (error || !data) {
+      return res.json({ success: true, restaurant: defaultTenantProfile });
+    }
+
+    res.json({
+      success: true,
+      restaurant: {
+        id: data.id,
+        slug: data.slug,
+        name: data.name,
+        tagline: data.tagline || defaultTenantProfile.tagline,
+        currency: data.currency || '₹',
+        contact: data.contact || defaultTenantProfile.contact,
+        hours: data.hours || defaultTenantProfile.hours,
+        branding: data.branding || defaultTenantProfile.branding,
+        settings: data.settings || defaultTenantProfile.settings
+      }
+    });
+  } catch (err) {
+    res.json({ success: true, restaurant: defaultTenantProfile });
+  }
 });
 
 // =========================================================================
@@ -128,6 +219,7 @@ app.post('/api/orders', async (req, res) => {
 
     const newOrder = {
       id: orderId,
+      restaurant_id: req.body.restaurant_id || req.restaurantId,
       customer_name: orderData.customerName.trim(),
       customer_phone: orderData.customerPhone.trim(),
       customer_email: orderData.customerEmail ? orderData.customerEmail.trim() : null,
@@ -330,6 +422,7 @@ app.post('/api/reservations', async (req, res) => {
 
     const newReservation = {
       id: 'RES-' + Math.floor(1000 + Math.random() * 9000),
+      restaurant_id: req.body.restaurant_id || req.restaurantId,
       guest_name: guestName.trim(),
       guest_phone: guestPhone.trim(),
       reservation_date: reservationDate || new Date().toISOString().split('T')[0],
