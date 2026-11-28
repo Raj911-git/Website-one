@@ -327,8 +327,133 @@ app.get('/api/analytics', (req, res) => {
 });
 
 // =========================================================================
-// 2. ORDERS ENDPOINT (Clean Formatted Items + Single Insert)
+// 1D. STAFF AUTHENTICATION & ROLE-BASED ACCESS CONTROL
 // =========================================================================
+app.post('/api/staff/login', async (req, res) => {
+  try {
+    const { pin, username } = req.body;
+    if (!pin) {
+      return res.status(400).json({ error: 'PIN or credentials required' });
+    }
+
+    const pinStr = String(pin).trim();
+
+    // 1. Check database for restaurant-specific staff credentials
+    try {
+      const { data, error } = await supabase
+        .from('staff_accounts')
+        .select('*')
+        .eq('pin_code', pinStr)
+        .eq('is_active', true)
+        .limit(1)
+        .single();
+
+      if (!error && data) {
+        return res.json({
+          success: true,
+          user: {
+            id: data.id,
+            username: data.username,
+            role: data.role,
+            fullName: data.full_name,
+            restaurantId: data.restaurant_id
+          }
+        });
+      }
+    } catch (e) {}
+
+    // 2. Default Maison Aurelia built-in fallback roles
+    if (pinStr === '1419' || pinStr === 'admin') {
+      return res.json({
+        success: true,
+        user: {
+          id: 'staff-manager',
+          username: 'manager',
+          role: 'manager',
+          fullName: 'General Manager',
+          restaurantId: DEFAULT_RESTAURANT_ID
+        }
+      });
+    }
+
+    if (pinStr === '8092') {
+      return res.json({
+        success: true,
+        user: {
+          id: 'staff-chef',
+          username: 'chef',
+          role: 'kitchen_staff',
+          fullName: 'Executive Chef',
+          restaurantId: DEFAULT_RESTAURANT_ID
+        }
+      });
+    }
+
+    return res.status(401).json({ error: 'Invalid Staff PIN or credentials' });
+  } catch (err) {
+    res.status(500).json({ error: 'Authentication service error' });
+  }
+});
+
+// =========================================================================
+// 1E. CUSTOMER PROFILES & SAVED ADDRESSES
+// =========================================================================
+app.get('/api/customer/profile', async (req, res) => {
+  try {
+    const phone = req.query.phone;
+    if (!phone) return res.status(400).json({ error: 'Phone number required' });
+
+    const cleanPhone = phone.trim();
+    const { data, error } = await supabase
+      .from('customer_profiles')
+      .select('*')
+      .eq('phone', cleanPhone)
+      .single();
+
+    if (error || !data) {
+      return res.json({
+        success: true,
+        profile: {
+          phone: cleanPhone,
+          name: 'Guest Diner',
+          email: null,
+          tier: 'Standard Guest',
+          loyaltyPoints: 0,
+          savedAddresses: []
+        }
+      });
+    }
+
+    res.json({ success: true, profile: data });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to retrieve profile' });
+  }
+});
+
+app.post('/api/customer/profile', async (req, res) => {
+  try {
+    const { phone, name, email, addresses } = req.body;
+    if (!phone) return res.status(400).json({ error: 'Phone number required' });
+
+    const cleanPhone = phone.trim();
+    const profilePayload = {
+      phone: cleanPhone,
+      name: (name || 'Guest Diner').trim(),
+      email: email ? email.trim() : null,
+      saved_addresses: addresses || []
+    };
+
+    try {
+      await supabase
+        .from('customer_profiles')
+        .upsert(profilePayload, { onConflict: 'phone' });
+    } catch (e) {}
+
+    res.json({ success: true, profile: profilePayload });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save customer profile' });
+  }
+});
 app.post('/api/orders', async (req, res) => {
   try {
     const orderData = req.body;

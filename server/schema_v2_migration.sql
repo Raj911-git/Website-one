@@ -131,3 +131,48 @@ values
   ('T5', '00000000-0000-0000-0000-000000000001', 'Table 5 (Courtyard Corner)', 4, 'Candlelight Courtyard', 'available'),
   ('T6', '00000000-0000-0000-0000-000000000001', 'Table 6 (Presidential Suite)', 8, 'Private Dining Suite', 'available')
 on conflict (id, restaurant_id) do nothing;
+
+-- 7. Staff Accounts & Role-Based Access Control Table
+create table if not exists public.staff_accounts (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid references public.restaurants(id) default '00000000-0000-0000-0000-000000000001',
+  username text not null,
+  role text not null default 'kitchen_staff', -- 'owner' | 'manager' | 'kitchen_staff' | 'waitstaff'
+  pin_code text not null,                     -- Scoped access PIN or hashed password
+  full_name text not null,
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  unique (restaurant_id, username)
+);
+
+alter table public.staff_accounts enable row level security;
+
+create policy "Allow staff authentication"
+  on public.staff_accounts for select
+  using (true);
+
+-- Seed default Maison Aurelia staff roles
+insert into public.staff_accounts (restaurant_id, username, role, pin_code, full_name)
+values
+  ('00000000-0000-0000-0000-000000000001', 'manager', 'manager', '1419', 'General Manager'),
+  ('00000000-0000-0000-0000-000000000001', 'chef', 'kitchen_staff', '8092', 'Executive Chef')
+on conflict (restaurant_id, username) do nothing;
+
+-- 8. Customer Profiles & Saved Addresses Table
+create table if not exists public.customer_profiles (
+  id uuid primary key default gen_random_uuid(),
+  phone text not null unique,
+  name text not null,
+  email text,
+  tier text default 'Standard Guest',
+  loyalty_points int default 0,
+  saved_addresses jsonb default '[]'::jsonb,
+  created_at timestamptz default now()
+);
+
+alter table public.customer_profiles enable row level security;
+
+create policy "Allow customer profile access"
+  on public.customer_profiles for all
+  using (true);
+

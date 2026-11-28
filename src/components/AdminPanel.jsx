@@ -129,6 +129,8 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
   }, [pendingOrdersCount, otherDatePendingOrders.length, pendingResCount, otherDatePendingReservations.length]);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+  const [staffUser, setStaffUser] = useState(null); // { username, role, fullName }
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Active admin tab
   const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'reservations' | 'tables' | 'menu' | 'settings' | 'analytics'
@@ -240,14 +242,45 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onExitAdmin]);
 
-  // Handle PIN verification (Default PIN: 1419)
-  const handlePinSubmit = (e) => {
+  // Handle PIN verification & multi-role staff authentication
+  const handlePinSubmit = async (e) => {
     e.preventDefault();
-    if (pinInput === '1419' || pinInput === '8092' || pinInput === 'admin') {
-      setIsAuthenticated(true);
-      setPinError('');
-    } else {
-      setPinError('Invalid Staff PIN. (Default: 1419)');
+    setIsLoggingIn(true);
+    setPinError('');
+
+    try {
+      const res = await fetch('/api/staff/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pinInput.trim() })
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setIsAuthenticated(true);
+        setStaffUser(data.user);
+        setPinError('');
+        // Automatically open kitchen view for kitchen staff
+        if (data.user?.role === 'kitchen_staff') {
+          setActiveTab('orders');
+        }
+      } else {
+        setPinError(data.error || 'Invalid Staff PIN. (Manager: 1419, Chef: 8092)');
+      }
+    } catch (err) {
+      // Local fallback if offline
+      if (pinInput === '1419' || pinInput === 'admin') {
+        setIsAuthenticated(true);
+        setStaffUser({ username: 'manager', role: 'manager', fullName: 'General Manager' });
+      } else if (pinInput === '8092') {
+        setIsAuthenticated(true);
+        setStaffUser({ username: 'chef', role: 'kitchen_staff', fullName: 'Executive Chef' });
+        setActiveTab('orders');
+      } else {
+        setPinError('Invalid Staff PIN. (Manager: 1419, Chef: 8092)');
+      }
+    } finally {
+      setIsLoggingIn(false);
       setPinInput('');
     }
   };
@@ -755,6 +788,15 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
               <ArrowLeft size={15} className="text-rust-400" />
               <span>Exit Admin · Customer Website</span>
             </button>
+
+            {/* Staff Role Badge */}
+            {staffUser && (
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-stone-800 border border-stone-700 text-stone-300 text-xs font-semibold">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span>{staffUser.fullName}</span>
+                <span className="text-[10px] text-rust-400 uppercase font-mono">({staffUser.role})</span>
+              </span>
+            )}
 
             {/* Kitchen Chime Audio Toggle */}
             <button

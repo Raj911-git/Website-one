@@ -111,6 +111,35 @@ export async function saveRestaurantConfig(configData) {
   return { success: false };
 }
 
+// Fetch Customer Profile by Phone
+export async function fetchCustomerProfile(phone) {
+  try {
+    const res = await fetch(`/api/customer/profile?phone=${encodeURIComponent(phone)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.profile) return data.profile;
+    }
+  } catch (err) {
+    console.warn('[API] Customer profile fetch notice:', err);
+  }
+  return null;
+}
+
+// Save or Update Customer Profile & Saved Addresses
+export async function saveCustomerProfile(profileData) {
+  try {
+    const res = await fetch('/api/customer/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(profileData)
+    });
+    if (res.ok) return await res.json();
+  } catch (err) {
+    console.error('[API] Failed to save customer profile:', err);
+  }
+  return { success: false };
+}
+
 // Fetch Restaurant Analytics & Financial Overview
 export async function fetchRestaurantAnalytics() {
   try {
