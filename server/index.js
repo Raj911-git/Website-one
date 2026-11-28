@@ -878,11 +878,13 @@ app.post('/api/reservations', async (req, res) => {
       cleanNotes
     ].filter(Boolean).join(' · ') || null;
 
+    const cleanTableId = tableId ? sanitizeString(tableId, 60) : null;
+
     // Anti-Collision Check: Prevent double-booking a specific table for the same date & time slot
-    if (tableId) {
+    if (cleanTableId) {
       const existingReservations = readLocalBackup('reservations.json');
       const hasConflict = existingReservations.some(r => {
-        if (!r || !r.table_id || String(r.table_id) !== String(tableId)) return false;
+        if (!r || !r.table_id || String(r.table_id) !== String(cleanTableId)) return false;
         if (r.reservation_date !== (reservationDate || new Date().toISOString().split('T')[0])) return false;
         if (r.time_slot !== timeSlot) return false;
         const s = (r.status || '').toLowerCase();
@@ -892,7 +894,7 @@ app.post('/api/reservations', async (req, res) => {
 
       if (hasConflict) {
         return res.status(409).json({
-          error: `Table ${tableId} is already reserved for ${timeSlot} on this date. Please choose another table or time slot.`,
+          error: `Table ${cleanTableId} is already reserved for ${timeSlot} on this date. Please choose another table or time slot.`,
           conflict: true
         });
       }
@@ -907,7 +909,7 @@ app.post('/api/reservations', async (req, res) => {
       time_slot: sanitizeString(timeSlot || '07:30 PM', 30),
       party_size: sanitizeString(partySize || '2 Guests', 30),
       seating_area: sanitizeString(seatingArea || 'Indoor Fine Dining', 50),
-      table_id: tableId ? sanitizeString(tableId, 20) : null,
+      table_id: cleanTableId,
       table_name: tableName ? sanitizeString(tableName, 50) : null,
       special_requests: cleanRequests,
       status: sanitizeString(req.body.status || 'Pending Approval', 40)

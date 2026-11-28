@@ -151,7 +151,7 @@ async function runVerification() {
     console.log('\n[Test Suite 4] Anti-Collision Table Reservation Engine');
     const targetDate = '2026-12-25';
     const targetTime = '08:00 PM';
-    const targetTableId = 'T-VERIFY-1';
+    const targetTableId = 'T-VERIFY-' + Date.now();
 
     // First booking: should succeed
     const firstRes = await request({
