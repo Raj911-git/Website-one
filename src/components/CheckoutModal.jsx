@@ -166,44 +166,48 @@ export default function CheckoutModal({
   return (
     <div 
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/60 backdrop-blur-sm p-4 sm:p-6 flex items-center justify-center animate-fade-in"
+      className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/60 backdrop-blur-sm p-2 sm:p-6 flex items-start sm:items-center justify-center animate-fade-in"
     >
-      {/* Floating Side Back Button */}
+      {/* Floating Side Back Button (Desktop only to avoid mobile overlap) */}
       <button
+        type="button"
         onClick={onClose}
-        className="fixed top-6 left-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-forest-900/95 hover:bg-forest-800 text-cream-50 text-xs font-bold shadow-2xl border border-cream-200/40 backdrop-blur-md transition-all cursor-pointer hover:scale-105"
+        className="hidden md:flex fixed top-6 left-6 z-50 items-center gap-2 px-4 py-2.5 rounded-full bg-forest-900/95 hover:bg-forest-800 text-cream-50 text-xs font-bold shadow-2xl border border-cream-200/40 backdrop-blur-md transition-all cursor-pointer hover:scale-105"
       >
         <ArrowLeft size={16} className="text-rust-400" />
         <span>← Back to Menu</span>
       </button>
 
-      <div className="bg-cream-50 rounded-3xl w-full max-w-2xl border border-cream-200 shadow-2xl overflow-hidden my-6 relative">
+      <div className="bg-cream-50 rounded-2xl sm:rounded-3xl w-full max-w-2xl border border-cream-200 shadow-2xl overflow-hidden my-2 sm:my-6 relative flex flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh]">
         
         {/* Header */}
-        <div className="bg-forest-900 text-cream-100 p-6 relative">
-          {/* Top Header Back Button with Arrow */}
-          <button
-            onClick={onClose}
-            className="absolute top-5 left-5 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-forest-800/90 hover:bg-forest-700 text-cream-100 text-xs font-bold transition shadow-md border border-forest-700 cursor-pointer"
-          >
-            <ArrowLeft size={15} />
-            <span>Back</span>
-          </button>
+        <div className="bg-forest-900 text-cream-100 p-4 sm:p-6 relative shrink-0">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-forest-800/90 hover:bg-forest-700 text-cream-100 text-xs font-bold transition shadow-md border border-forest-700 cursor-pointer"
+            >
+              <ArrowLeft size={15} />
+              <span>Back</span>
+            </button>
 
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-forest-800/80 hover:bg-forest-700 flex items-center justify-center text-cream-200 hover:text-white transition cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="w-8 h-8 rounded-full bg-forest-800/80 hover:bg-forest-700 flex items-center justify-center text-cream-200 hover:text-white transition cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
 
           <div className="flex items-center gap-2 text-rust-400 text-xs font-bold uppercase tracking-wider">
             <Sparkles size={14} />
             <span>Maison Aurelia Dining & Concierge</span>
           </div>
 
-          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-cream-50 mt-1">
+          <h2 className="font-serif text-xl sm:text-3xl font-bold text-cream-50 mt-1">
             Complete Your Order
           </h2>
           <p className="text-cream-300 text-xs sm:text-sm mt-1">
@@ -212,7 +216,7 @@ export default function CheckoutModal({
         </div>
 
         {/* Order Form */}
-        <form onSubmit={handlePlaceOrder} className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+        <form onSubmit={handlePlaceOrder} className="p-4 sm:p-6 space-y-5 sm:space-y-6 flex-1 min-h-0 overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           
           {/* Order Type Selector */}
           <div>

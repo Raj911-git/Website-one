@@ -23,11 +23,11 @@ export default function CartDrawer({
         className="absolute inset-0 bg-stone-900/60 backdrop-blur-sm transition-opacity animate-fade-in"
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-cream-50 text-stone-900 shadow-2xl flex flex-col justify-between border-l border-cream-200">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
+        <div className="w-screen max-w-md h-[100dvh] max-h-[100dvh] bg-cream-50 text-stone-900 shadow-2xl flex flex-col justify-between border-l border-cream-200 overflow-hidden">
           
           {/* Header */}
-          <div className="p-5 border-b border-cream-200 bg-white flex items-center justify-between">
+          <div className="p-4 sm:p-5 border-b border-cream-200 bg-white flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-full bg-forest-800 text-cream-100 flex items-center justify-center">
                 <ShoppingBag size={18} />
@@ -50,7 +50,7 @@ export default function CartDrawer({
           </div>
 
           {/* Cart Items List */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
             {cart.length > 0 ? (
               <>
                 <div className="flex items-center justify-between text-xs text-stone-500 pb-1">
@@ -67,31 +67,31 @@ export default function CartDrawer({
                   {cart.map((item) => (
                     <div
                       key={item.id}
-                      className="bg-white rounded-2xl p-3 border border-cream-200/90 shadow-xs flex items-center gap-3"
+                      className="bg-white rounded-2xl p-2.5 sm:p-3 border border-cream-200/90 shadow-xs flex items-center gap-2 sm:gap-3"
                     >
                       {/* Thumbnail */}
                       <img
                         src={item.image}
                         alt={item.name}
-                        className="w-16 h-16 rounded-xl object-cover bg-cream-100 flex-shrink-0"
+                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover bg-cream-100 flex-shrink-0"
                       />
 
                       {/* Info */}
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-serif font-bold text-sm text-stone-900 truncate">
+                        <h4 className="font-serif font-bold text-xs sm:text-sm text-stone-900 truncate">
                           {item.name}
                         </h4>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs text-stone-500">
+                        <div className="flex items-center gap-1.5 sm:gap-2 mt-0.5 text-xs text-stone-500">
                           <span className="font-semibold text-rust-600">₹{item.price}</span>
                           <span>·</span>
-                          <span className="flex items-center gap-1 text-[11px]">
+                          <span className="flex items-center gap-1 text-[11px] truncate">
                             <Clock size={11} /> {item.prepTime}
                           </span>
                         </div>
                       </div>
 
                       {/* Quantity Stepper */}
-                      <div className="flex items-center gap-1.5 bg-cream-100 rounded-xl p-1">
+                      <div className="flex items-center gap-1 sm:gap-1.5 bg-cream-100 rounded-xl p-1 shrink-0">
                         <button
                           onClick={() => onUpdateCartQty(item.id, item.quantity - 1)}
                           className="w-6 h-6 rounded-lg bg-white hover:bg-cream-200 flex items-center justify-center text-stone-800 shadow-xs"
@@ -112,7 +112,7 @@ export default function CartDrawer({
                       </div>
 
                       {/* Item Total */}
-                      <div className="text-right pl-1">
+                      <div className="text-right pl-1 shrink-0">
                         <span className="text-sm font-bold text-stone-900">
                           ₹{item.price * item.quantity}
                         </span>
@@ -153,7 +153,7 @@ export default function CartDrawer({
 
           {/* Footer & Checkout Button */}
           {cart.length > 0 && (
-            <div className="p-5 bg-white border-t border-cream-200 space-y-3">
+            <div className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] bg-white border-t border-cream-200 space-y-3 shrink-0">
               <div className="space-y-1.5 text-xs text-stone-600">
                 <div className="flex justify-between">
                   <span>Subtotal</span>

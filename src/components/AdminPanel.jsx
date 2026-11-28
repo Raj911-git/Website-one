@@ -423,6 +423,33 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
     return s.includes('pending') || !r.status;
   }).length;
 
+  // Cross-date pending notifications (pending orders & reservations on OTHER dates outside current filter)
+  const otherDatePendingOrders = orders.filter(o => {
+    const s = (o.status || '').toLowerCase();
+    return (s.includes('pending') || s.includes('inquiry')) && !isOrderInDate(o);
+  });
+
+  const otherDatePendingReservations = reservations.filter(r => {
+    const s = (r.status || '').toLowerCase();
+    return (s.includes('pending') || !r.status) && !isReservationInDate(r);
+  });
+
+  // Group other-date pending requests by date string for one-click jump buttons
+  const otherDatePendingMap = new Map();
+  otherDatePendingReservations.forEach(r => {
+    const d = getReservationEffectiveDate(r) || todayStr;
+    const entry = otherDatePendingMap.get(d) || { date: d, orders: 0, reservations: 0 };
+    entry.reservations += 1;
+    otherDatePendingMap.set(d, entry);
+  });
+  otherDatePendingOrders.forEach(o => {
+    const d = getOrderEffectiveDate(o) || todayStr;
+    const entry = otherDatePendingMap.get(d) || { date: d, orders: 0, reservations: 0 };
+    entry.orders += 1;
+    otherDatePendingMap.set(d, entry);
+  });
+  const otherDatePendingList = Array.from(otherDatePendingMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
   const totalRevenue = dateFilteredOrders
     .filter(o => {
       const s = (o.status || '').toLowerCase();
@@ -770,6 +797,87 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
           </div>
         </div>
 
+        {/* Cross-Date Pending Requests Notification Banner */}
+        {(otherDatePendingOrders.length > 0 || otherDatePendingReservations.length > 0) && (
+          <div className="bg-amber-950/60 border border-amber-500/50 rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-lg">
+            <div className="flex items-start sm:items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 flex-shrink-0 animate-pulse">
+                <AlertCircle size={20} />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs sm:text-sm font-bold text-amber-200">
+                    Pending Requests on Other Dates
+                  </span>
+                  {otherDatePendingReservations.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-purple-500/25 border border-purple-400/40 text-purple-200 text-[11px] font-bold">
+                      {otherDatePendingReservations.length} Table {otherDatePendingReservations.length === 1 ? 'Booking' : 'Bookings'}
+                    </span>
+                  )}
+                  {otherDatePendingOrders.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[11px] font-bold">
+                      {otherDatePendingOrders.length} {otherDatePendingOrders.length === 1 ? 'Order' : 'Orders'}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-amber-100/80 mt-0.5">
+                  These pending inquiries are scheduled outside your current date filter. Click a date below to jump directly to them:
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {otherDatePendingList.map((item) => {
+                const label = item.date === tomorrowStr ? 'Tomorrow' : item.date === yesterdayStr ? 'Yesterday' : item.date === todayStr ? 'Today' : item.date;
+                const total = item.reservations + item.orders;
+                return (
+                  <button
+                    key={item.date}
+                    type="button"
+                    onClick={() => {
+                      if (item.date === todayStr) setDateFilter('today');
+                      else if (item.date === tomorrowStr) setDateFilter('tomorrow');
+                      else if (item.date === yesterdayStr) setDateFilter('yesterday');
+                      else {
+                        setCustomDate(item.date);
+                        setDateFilter('custom');
+                      }
+                      if (item.reservations > 0) {
+                        setActiveTab('reservations');
+                        setResFilter('pending');
+                      } else {
+                        setActiveTab('orders');
+                        setOrderFilter('pending');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                  >
+                    <Calendar size={12} />
+                    <span>{label} ({total})</span>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFilter('all');
+                  if (otherDatePendingReservations.length > 0) {
+                    setActiveTab('reservations');
+                    setResFilter('pending');
+                  } else {
+                    setActiveTab('orders');
+                    setOrderFilter('pending');
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-200 border border-amber-500/40 font-semibold text-xs transition cursor-pointer"
+              >
+                View All Pending
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* 4 Operations KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {/* 1. Pending Approvals */}
@@ -852,6 +960,11 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
                 {pendingOrdersCount}
               </span>
             )}
+            {otherDatePendingOrders.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold text-[10px]" title="Pending orders on other dates">
+                +{otherDatePendingOrders.length} other date{otherDatePendingOrders.length > 1 ? 's' : ''}
+              </span>
+            )}
           </button>
 
           <button
@@ -867,6 +980,11 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             {pendingResCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-purple-500 text-stone-950 font-bold text-[10px]">
                 {pendingResCount}
+              </span>
+            )}
+            {otherDatePendingReservations.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/50 text-purple-300 font-bold text-[10px] animate-pulse" title="Pending table reservations on other dates">
+                +{otherDatePendingReservations.length} other date{otherDatePendingReservations.length > 1 ? 's' : ''}
               </span>
             )}
           </button>
