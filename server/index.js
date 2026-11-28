@@ -174,6 +174,7 @@ app.get('/api/restaurant/config', async (req, res) => {
         id: data.id,
         slug: data.slug,
         name: data.name,
+        subtitle: data.subtitle || defaultTenantProfile.subtitle,
         tagline: data.tagline || defaultTenantProfile.tagline,
         currency: data.currency || '₹',
         contact: data.contact || defaultTenantProfile.contact,
@@ -184,6 +185,38 @@ app.get('/api/restaurant/config', async (req, res) => {
     });
   } catch (err) {
     res.json({ success: true, restaurant: defaultTenantProfile });
+  }
+});
+
+// Update Restaurant Tenant Configuration (Manager Admin Settings)
+app.post('/api/restaurant/config', async (req, res) => {
+  try {
+    const { name, subtitle, tagline, contact, hours, branding, settings } = req.body;
+    const slug = req.body.slug || req.restaurantSlug || DEFAULT_RESTAURANT_SLUG;
+
+    const updatedProfile = {
+      name: name || defaultTenantProfile.name,
+      subtitle: subtitle || defaultTenantProfile.subtitle,
+      tagline: tagline || defaultTenantProfile.tagline,
+      contact: contact || defaultTenantProfile.contact,
+      hours: hours || defaultTenantProfile.hours,
+      branding: branding || defaultTenantProfile.branding,
+      settings: settings || defaultTenantProfile.settings
+    };
+
+    // Attempt Supabase update
+    try {
+      await supabase
+        .from('restaurants')
+        .update(updatedProfile)
+        .eq('slug', slug);
+    } catch (e) {
+      console.warn('⚠️ [Config] Supabase update notice:', e.message);
+    }
+
+    res.json({ success: true, restaurant: { slug, ...updatedProfile } });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update restaurant configuration' });
   }
 });
 

@@ -26,7 +26,11 @@ import {
   VolumeX,
   ExternalLink,
   MessageSquare,
-  Trash2
+  Trash2,
+  Sliders,
+  Store,
+  Palette,
+  Save
 } from 'lucide-react';
 import { 
   fetchOrdersFromBackend, 
@@ -41,11 +45,35 @@ import {
   deleteOrderFromBackend,
   deleteReservationFromBackend,
   clearCompletedOrdersFromBackend,
-  clearCompletedReservationsFromBackend
+  clearCompletedReservationsFromBackend,
+  fetchRestaurantConfig,
+  saveRestaurantConfig
 } from '../lib/api';
+import { useRestaurantConfig } from '../config/RestaurantConfigContext';
 import { DISHES } from '../data/dishes';
 
 export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDishIds = [] }) {
+  const { config: restaurantConfig, updateConfig: updateRestaurantConfig } = useRestaurantConfig();
+  
+  // Tenant Profile Settings State
+  const [profileForm, setProfileForm] = useState(() => ({
+    name: restaurantConfig.name || 'Maison Aurelia',
+    subtitle: restaurantConfig.subtitle || 'Grand Dining, Rooftop Lounge & Luxury Suites',
+    tagline: restaurantConfig.tagline || 'Where Epicurean Mastery Meets Grand Hospitality',
+    phone: restaurantConfig.contact?.phone || '+1 (800) 888-AURELIA',
+    email: restaurantConfig.contact?.email || 'concierge@maisonaurelia.com',
+    address: restaurantConfig.contact?.address || '74 Royal Promenade, Luxury Hotel District',
+    city: restaurantConfig.contact?.city || 'Metropolis',
+    openTime: restaurantConfig.hours?.open || '10:00 AM',
+    closeTime: restaurantConfig.hours?.close || '10:30 PM',
+    kitchenCloses: restaurantConfig.hours?.kitchenCloses || '10:00 PM',
+    currency: restaurantConfig.currency || '₹',
+    primaryColor: restaurantConfig.branding?.primaryColor || '#C05800',
+    backgroundColor: restaurantConfig.branding?.backgroundColor || '#0F0904'
+  }));
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const [configSaveSuccess, setConfigSaveSuccess] = useState(false);
+
   // Authentication PIN state
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -1017,6 +1045,18 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             <UtensilsCrossed size={16} />
             <span>Menu & "Sold Out" Toggle ({soldOutIds.length} 86'd)</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`pb-3 px-3 flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
+              activeTab === 'settings'
+                ? 'border-rust-500 text-rust-400 font-bold'
+                : 'border-transparent text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <Sliders size={16} />
+            <span>Restaurant Branding & Profile</span>
+          </button>
         </div>
 
         {/* =====================================================================
@@ -1825,6 +1865,236 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
               })}
             </div>
 
+          </div>
+        )}
+
+        {/* =====================================================================
+            TAB 5: RESTAURANT BRANDING & PROFILE CONFIGURATION
+           ===================================================================== */}
+        {activeTab === 'settings' && (
+          <div className="space-y-6 max-w-4xl">
+            <div className="bg-stone-900 border border-stone-800 rounded-2xl p-5 sm:p-6 shadow-md">
+              <div className="flex items-center justify-between pb-4 border-b border-stone-800 mb-5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-rust-500/20 border border-rust-500/40 text-rust-400 flex items-center justify-center">
+                    <Store size={20} />
+                  </div>
+                  <div>
+                    <h3 className="font-serif font-bold text-lg text-cream-50">
+                      Restaurant Profile & White-Labeling Settings
+                    </h3>
+                    <p className="text-xs text-stone-400">
+                      Customize your digital dining portal, branding, contact info, and operational hours.
+                    </p>
+                  </div>
+                </div>
+
+                {configSaveSuccess && (
+                  <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold animate-fade-in flex items-center gap-1.5">
+                    <Check size={14} /> Saved & Applied!
+                  </span>
+                )}
+              </div>
+
+              <form 
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setIsSavingConfig(true);
+                  try {
+                    const payload = {
+                      slug: restaurantConfig.slug || 'maison-aurelia',
+                      name: profileForm.name,
+                      subtitle: profileForm.subtitle,
+                      tagline: profileForm.tagline,
+                      currency: profileForm.currency,
+                      contact: {
+                        phone: profileForm.phone,
+                        email: profileForm.email,
+                        address: profileForm.address,
+                        city: profileForm.city
+                      },
+                      hours: {
+                        open: profileForm.openTime,
+                        close: profileForm.closeTime,
+                        kitchenCloses: profileForm.kitchenCloses,
+                        days: 'Monday – Sunday'
+                      },
+                      branding: {
+                        primaryColor: profileForm.primaryColor,
+                        backgroundColor: profileForm.backgroundColor
+                      }
+                    };
+
+                    await saveRestaurantConfig(payload);
+                    updateRestaurantConfig(payload);
+                    setConfigSaveSuccess(true);
+                    setTimeout(() => setConfigSaveSuccess(false), 4000);
+                  } catch (err) {
+                    console.error('Failed to save config:', err);
+                  } finally {
+                    setIsSavingConfig(false);
+                  }
+                }}
+                className="space-y-6 text-xs"
+              >
+                {/* 1. Core Identity */}
+                <div className="space-y-3">
+                  <h4 className="font-bold text-stone-200 uppercase tracking-wider text-[11px] flex items-center gap-2">
+                    <Store size={14} className="text-rust-400" />
+                    <span>Restaurant Identity & Messaging</span>
+                  </h4>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Restaurant Name</label>
+                      <input
+                        type="text"
+                        required
+                        value={profileForm.name}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, name: e.target.value }))}
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Currency Symbol</label>
+                      <input
+                        type="text"
+                        required
+                        value={profileForm.currency}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, currency: e.target.value }))}
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Subtitle / Repertoire</label>
+                      <input
+                        type="text"
+                        value={profileForm.subtitle}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, subtitle: e.target.value }))}
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Hero Tagline</label>
+                      <input
+                        type="text"
+                        value={profileForm.tagline}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, tagline: e.target.value }))}
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Contact & Location */}
+                <div className="space-y-3 pt-3 border-t border-stone-800">
+                  <h4 className="font-bold text-stone-200 uppercase tracking-wider text-[11px] flex items-center gap-2">
+                    <Phone size={14} className="text-emerald-400" />
+                    <span>Contact Details & Address</span>
+                  </h4>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Concierge Phone</label>
+                      <input
+                        type="text"
+                        value={profileForm.phone}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, phone: e.target.value }))}
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Email Address</label>
+                      <input
+                        type="email"
+                        value={profileForm.email}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, email: e.target.value }))}
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Street Address</label>
+                      <input
+                        type="text"
+                        value={profileForm.address}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, address: e.target.value }))}
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">City / District</label>
+                      <input
+                        type="text"
+                        value={profileForm.city}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, city: e.target.value }))}
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Operating Hours */}
+                <div className="space-y-3 pt-3 border-t border-stone-800">
+                  <h4 className="font-bold text-stone-200 uppercase tracking-wider text-[11px] flex items-center gap-2">
+                    <Clock size={14} className="text-amber-400" />
+                    <span>Operating Hours</span>
+                  </h4>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Doors Open</label>
+                      <input
+                        type="text"
+                        value={profileForm.openTime}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, openTime: e.target.value }))}
+                        placeholder="10:00 AM"
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Closing Time</label>
+                      <input
+                        type="text"
+                        value={profileForm.closeTime}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, closeTime: e.target.value }))}
+                        placeholder="10:30 PM"
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-stone-400 mb-1 font-semibold">Kitchen Closes</label>
+                      <input
+                        type="text"
+                        value={profileForm.kitchenCloses}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, kitchenCloses: e.target.value }))}
+                        placeholder="10:00 PM"
+                        className="w-full px-3 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-cream-100 font-medium focus:outline-none focus:border-rust-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Submit Action Bar */}
+                <div className="pt-4 border-t border-stone-800 flex items-center justify-end gap-3">
+                  <button
+                    type="submit"
+                    disabled={isSavingConfig}
+                    className="px-6 py-2.5 rounded-xl bg-rust-600 hover:bg-rust-500 text-white font-bold text-xs shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Save size={15} />
+                    <span>{isSavingConfig ? 'Saving Settings...' : 'Save & Apply Restaurant Profile'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
 

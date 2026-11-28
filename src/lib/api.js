@@ -76,15 +76,39 @@ export async function submitNewsletterToBackend(email) {
       body: JSON.stringify({ email })
     });
     if (res.ok) return await res.json();
-    throw new Error(`Server returned ${res.status}`);
-  } catch (err) {
-    if (supabase) {
-      try {
-        await supabase.from('newsletter_subscribers').insert([{ email: email.trim().toLowerCase() }]);
-      } catch (e) {}
+  } catch (err) {}
+  return { success: true };
+}
+
+// Fetch Restaurant Profile & Branding Configuration
+export async function fetchRestaurantConfig(slug = 'maison-aurelia') {
+  try {
+    const res = await fetch(`/api/restaurant/config?slug=${encodeURIComponent(slug)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.restaurant) return data.restaurant;
     }
-    return { success: true, offline: true };
+  } catch (err) {
+    console.warn('[API] Failed to fetch remote restaurant config:', err);
   }
+  return null;
+}
+
+// Save Restaurant Profile & Branding Configuration
+export async function saveRestaurantConfig(configData) {
+  try {
+    const res = await fetch('/api/restaurant/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(configData)
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.error('[API] Failed to save restaurant config:', err);
+  }
+  return { success: false };
 }
 
 export async function submitContactToBackend(contactData) {
