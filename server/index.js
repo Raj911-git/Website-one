@@ -453,6 +453,26 @@ app.post('/api/reservations', async (req, res) => {
       cleanNotes
     ].filter(Boolean).join(' · ') || null;
 
+    // Anti-Collision Check: Prevent double-booking a specific table for the same date & time slot
+    if (tableId) {
+      const existingReservations = readLocalBackup('reservations.json');
+      const hasConflict = existingReservations.some(r => {
+        if (!r || !r.table_id || String(r.table_id) !== String(tableId)) return false;
+        if (r.reservation_date !== (reservationDate || new Date().toISOString().split('T')[0])) return false;
+        if (r.time_slot !== timeSlot) return false;
+        const s = (r.status || '').toLowerCase();
+        // Ignore cancelled or declined bookings
+        return !s.includes('decline') && !s.includes('cancel');
+      });
+
+      if (hasConflict) {
+        return res.status(409).json({
+          error: `Table ${tableId} is already reserved for ${timeSlot} on this date. Please choose another table or time slot.`,
+          conflict: true
+        });
+      }
+    }
+
     const newReservation = {
       id: 'RES-' + Math.floor(1000 + Math.random() * 9000),
       restaurant_id: req.body.restaurant_id || req.restaurantId,
@@ -581,7 +601,7 @@ app.get('/api/reservations', async (req, res) => {
 app.post('/api/orders/:id/status', async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, reason } = req.body;
     if (!status) return res.status(400).json({ error: 'Status is required.' });
 
     // 1. Save in dedicated status registry so it NEVER reverts
@@ -596,14 +616,24 @@ app.post('/api/orders/:id/status', async (req, res) => {
     ordersList = ordersList.map(ord => {
       if (String(ord.id) === String(id)) {
         found = true;
-        updatedOrder = { ...ord, status, updatedAt: new Date().toISOString() };
+        updatedOrder = { 
+          ...ord, 
+          status, 
+          statusReason: reason || ord.statusReason || null,
+          updatedAt: new Date().toISOString() 
+        };
         return updatedOrder;
       }
       return ord;
     });
 
     if (!found) {
-      updatedOrder = { id, status, updatedAt: new Date().toISOString() };
+      updatedOrder = { 
+        id, 
+        status, 
+        statusReason: reason || null,
+        updatedAt: new Date().toISOString() 
+      };
       ordersList.unshift(updatedOrder);
     }
     fs.writeFileSync(ordersPath, JSON.stringify(ordersList, null, 2));
@@ -613,8 +643,8 @@ app.post('/api/orders/:id/status', async (req, res) => {
       await supabase.from('orders').update({ status }).eq('id', id);
     } catch(e) {}
 
-    console.log(`✅ [Admin] Order #${id} status permanently set to: "${status}"`);
-    res.json({ success: true, id, status, order: updatedOrder });
+    console.log(`✅ [Admin] Order #${id} status permanently set to: "${status}"${reason ? ` (Reason: ${reason})` : ''}`);
+    res.json({ success: true, id, status, reason, order: updatedOrder });
   } catch (err) {
     res.status(500).json({ error: 'Failed to update order status.' });
   }
@@ -623,7 +653,7 @@ app.post('/api/orders/:id/status', async (req, res) => {
 app.post('/api/reservations/:id/status', async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, reason } = req.body;
     if (!status) return res.status(400).json({ error: 'Status is required.' });
 
     // 1. Save in dedicated status registry
@@ -638,14 +668,24 @@ app.post('/api/reservations/:id/status', async (req, res) => {
     resList = resList.map((item, idx) => {
       if (String(item.id || idx) === String(id) || item.guest_phone === id) {
         found = true;
-        updatedRes = { ...item, status, updatedAt: new Date().toISOString() };
+        updatedRes = { 
+          ...item, 
+          status, 
+          statusReason: reason || item.statusReason || null,
+          updatedAt: new Date().toISOString() 
+        };
         return updatedRes;
       }
       return item;
     });
 
     if (!found) {
-      updatedRes = { id, status, updatedAt: new Date().toISOString() };
+      updatedRes = { 
+        id, 
+        status, 
+        statusReason: reason || null,
+        updatedAt: new Date().toISOString() 
+      };
       resList.unshift(updatedRes);
     }
     fs.writeFileSync(resPath, JSON.stringify(resList, null, 2));
@@ -654,8 +694,8 @@ app.post('/api/reservations/:id/status', async (req, res) => {
       await supabase.from('reservations').update({ status }).eq('id', id);
     } catch(e) {}
 
-    console.log(`✅ [Admin] Reservation #${id} status permanently set to: "${status}"`);
-    res.json({ success: true, id, status, reservation: updatedRes });
+    console.log(`✅ [Admin] Reservation #${id} status permanently set to: "${status}"${reason ? ` (Reason: ${reason})` : ''}`);
+    res.json({ success: true, id, status, reason, reservation: updatedRes });
   } catch (err) {
     res.status(500).json({ error: 'Failed to update reservation status.' });
   }

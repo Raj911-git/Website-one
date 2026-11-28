@@ -74,8 +74,54 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
   const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [configSaveSuccess, setConfigSaveSuccess] = useState(false);
 
-  // Authentication PIN state
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const prevPendingCountRef = useRef(0);
+
+  // Play Kitchen Audio Chime using Web Audio API (zero audio file dependencies)
+  const playKitchenChime = () => {
+    if (!soundEnabled) return;
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      const ctx = new AudioContext();
+      
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+
+      osc1.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+      osc1.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15); // A5
+
+      osc2.frequency.setValueAtTime(440, ctx.currentTime); // A4
+      osc2.frequency.exponentialRampToValueAtTime(659.25, ctx.currentTime + 0.15); // E5
+
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start();
+      osc2.start();
+      osc1.stop(ctx.currentTime + 0.6);
+      osc2.stop(ctx.currentTime + 0.6);
+    } catch (e) {
+      console.warn('Audio chime notice:', e);
+    }
+  };
+
+  // Trigger chime when a new pending order or table request arrives
+  useEffect(() => {
+    const totalPending = pendingOrdersCount + otherDatePendingOrders.length + pendingResCount + otherDatePendingReservations.length;
+    if (prevPendingCountRef.current !== undefined && totalPending > prevPendingCountRef.current) {
+      playKitchenChime();
+    }
+    prevPendingCountRef.current = totalPending;
+  }, [pendingOrdersCount, otherDatePendingOrders.length, pendingResCount, otherDatePendingReservations.length]);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
@@ -691,6 +737,20 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
               <span>Exit Admin · Customer Website</span>
             </button>
 
+            {/* Kitchen Chime Audio Toggle */}
+            <button
+              type="button"
+              onClick={() => setSoundEnabled(prev => !prev)}
+              className={`p-2 rounded-xl text-xs transition border cursor-pointer ${
+                soundEnabled 
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' 
+                  : 'bg-stone-800 text-stone-500 border-stone-700'
+              }`}
+              title={soundEnabled ? 'Kitchen order chime is ON (Click to mute)' : 'Kitchen order chime is MUTED (Click to enable)'}
+            >
+              {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
+
             <button
               onClick={() => setIsAuthenticated(false)}
               className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-400 hover:text-white text-xs transition border border-stone-700"
@@ -1251,7 +1311,10 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
                               disabled={pendingActionIds.has(String(order.id))}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleUpdateOrderStatus(order.id, 'Declined (Kitchen Full)');
+                                const reason = window.prompt('Decline Reason (Optional):', 'Kitchen at peak capacity');
+                                if (reason !== null) {
+                                  handleUpdateOrderStatus(order.id, `Declined (${reason.trim() || 'Kitchen Full'})`);
+                                }
                               }}
                               className="py-2.5 px-3 rounded-xl bg-stone-800 hover:bg-rose-950 hover:text-rose-400 disabled:opacity-50 text-stone-400 font-semibold text-xs flex items-center justify-center gap-1 transition border border-stone-700 cursor-pointer active:scale-95"
                             >
