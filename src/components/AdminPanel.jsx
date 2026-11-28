@@ -119,6 +119,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
     }
   };
 
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [staffUser, setStaffUser] = useState(null); // { username, role, fullName }
