@@ -152,10 +152,10 @@ export default function LandingPage({
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#FDFBD4]/80 hover:text-[#FDFBD4] hover:bg-[#38240D]/60 border border-[#713600]/60 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium text-[#FDFBD4]/80 hover:text-[#FDFBD4] hover:bg-[#38240D]/60 border border-[#713600]/60 transition cursor-pointer"
                 title="Executive Operations & Table Management (PIN: 1419)"
               >
-                <span>🔒 Staff</span>
+                <span>🔒 <span className="hidden sm:inline">Staff</span></span>
               </button>
             )}
 

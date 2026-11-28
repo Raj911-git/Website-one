@@ -119,14 +119,6 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
     }
   };
 
-  // Trigger chime when a new pending order or table request arrives
-  useEffect(() => {
-    const totalPending = pendingOrdersCount + otherDatePendingOrders.length + pendingResCount + otherDatePendingReservations.length;
-    if (prevPendingCountRef.current !== undefined && totalPending > prevPendingCountRef.current) {
-      playKitchenChime();
-    }
-    prevPendingCountRef.current = totalPending;
-  }, [pendingOrdersCount, otherDatePendingOrders.length, pendingResCount, otherDatePendingReservations.length]);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [staffUser, setStaffUser] = useState(null); // { username, role, fullName }
@@ -559,6 +551,15 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
     const s = (r.status || '').toLowerCase();
     return (s.includes('pending') || !r.status) && !isReservationInDate(r);
   });
+
+  // Trigger chime when a new pending order or table request arrives
+  useEffect(() => {
+    const totalPending = pendingOrdersCount + otherDatePendingOrders.length + pendingResCount + otherDatePendingReservations.length;
+    if (prevPendingCountRef.current !== undefined && totalPending > prevPendingCountRef.current) {
+      playKitchenChime();
+    }
+    prevPendingCountRef.current = totalPending;
+  }, [pendingOrdersCount, otherDatePendingOrders.length, pendingResCount, otherDatePendingReservations.length]);
 
   // Group other-date pending requests by date string for one-click jump buttons
   const otherDatePendingMap = new Map();
