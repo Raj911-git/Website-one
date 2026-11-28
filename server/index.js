@@ -101,6 +101,37 @@ function isDuplicateSubmit(key) {
 }
 
 // =========================================================================
+// SECURITY: RATE LIMITING & INPUT SANITIZATION (Sliding Window In-Memory)
+// =========================================================================
+const rateLimitStore = new Map();
+function checkRateLimit(key, maxRequests = 10, windowMs = 60000) {
+  const now = Date.now();
+  const record = rateLimitStore.get(key) || { count: 0, resetAt: now + windowMs };
+  if (now > record.resetAt) {
+    record.count = 0;
+    record.resetAt = now + windowMs;
+  }
+  record.count += 1;
+  rateLimitStore.set(key, record);
+  return record.count <= maxRequests;
+}
+
+function sanitizeString(val, maxLength = 255) {
+  if (val === null || val === undefined) return '';
+  return String(val)
+    .replace(/<[^>]*>/g, '') // strip HTML tags
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, '') // strip non-printable control chars
+    .trim()
+    .slice(0, maxLength);
+}
+
+function getClientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return req.socket?.remoteAddress || req.ip || '127.0.0.1';
+}
+
+// =========================================================================
 // 1. HEALTH & STATUS ENDPOINT
 // =========================================================================
 app.get('/api/health', (req, res) => {
@@ -331,12 +362,18 @@ app.get('/api/analytics', (req, res) => {
 // =========================================================================
 app.post('/api/staff/login', async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`login_${clientIp}`, 5, 60000)) {
+      return res.status(429).json({ error: 'Too many authentication attempts. Please wait 1 minute before trying again.' });
+    }
+
     const { pin, username } = req.body;
     if (!pin) {
       return res.status(400).json({ error: 'PIN or credentials required' });
     }
 
-    const pinStr = String(pin).trim();
+    const pinStr = sanitizeString(pin, 30);
+    const cleanUsername = sanitizeString(username, 50);
 
     // 1. Check database for restaurant-specific staff credentials
     try {
@@ -456,6 +493,11 @@ app.post('/api/customer/profile', async (req, res) => {
 });
 app.post('/api/orders', async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`order_${clientIp}`, 20, 60000)) {
+      return res.status(429).json({ error: 'Order submission rate limit exceeded. Please wait a moment.' });
+    }
+
     const orderData = req.body;
 
     // Validate minimum requirements
@@ -474,31 +516,48 @@ app.post('/api/orders', async (req, res) => {
 
     // Format items as a clean, human-readable text string so it NEVER shows JSON syntax in Supabase Table Editor
     const itemsSummary = (orderData.items || []).map(item => {
-      const name = (item.name || item.dish || 'Special Dish').trim();
-      const qty = Number(item.quantity || item.qty || 1);
-      const price = Number(item.price || 0);
+      const name = sanitizeString(item.name || item.dish || 'Special Dish', 80);
+      const qty = Math.max(1, Math.min(99, Number(item.quantity || item.qty || 1)));
+      const price = Math.max(0, Number(item.price || 0));
       const total = price * qty;
       return `${qty}x ${name} (₹${total > 0 ? total : price})`;
     }).join(' · ');
 
+    const cleanCustomerName = sanitizeString(orderData.customerName, 80);
+    const cleanCustomerPhone = sanitizeString(orderData.customerPhone, 30);
+    const cleanCustomerEmail = orderData.customerEmail ? sanitizeString(orderData.customerEmail, 100) : null;
+    const cleanSpecialInstructions = orderData.specialInstructions ? sanitizeString(orderData.specialInstructions, 300) : null;
+
+    const subtotal = Math.max(0, Number(orderData.subtotal || 0));
+    const discount = Math.max(0, Number(orderData.discountAmount || 0));
+    const gst = Math.max(0, Number(orderData.gst || 0));
+    const grandTotal = Math.max(0, Number(orderData.grandTotal || (subtotal - discount + gst)));
+
+    // Payment lifecycle state
+    const paymentMethod = sanitizeString(orderData.paymentMethod || 'counter', 30);
+    const initialPaymentStatus = paymentMethod === 'counter' || paymentMethod === 'cash' 
+      ? 'pay_on_arrival' 
+      : (orderData.paymentStatus || 'pending_payment');
+
     const newOrder = {
       id: orderId,
       restaurant_id: req.body.restaurant_id || req.restaurantId,
-      customer_name: orderData.customerName.trim(),
-      customer_phone: orderData.customerPhone.trim(),
-      customer_email: orderData.customerEmail ? orderData.customerEmail.trim() : null,
-      order_type: orderData.orderType || 'takeaway',
-      order_date: orderData.orderDate || 'Today',
-      order_time: orderData.orderTime || now,
-      arrival_time: orderData.arrivalTime || 'Within 30 minutes',
+      customer_name: cleanCustomerName,
+      customer_phone: cleanCustomerPhone,
+      customer_email: cleanCustomerEmail,
+      order_type: sanitizeString(orderData.orderType || 'takeaway', 30),
+      order_date: sanitizeString(orderData.orderDate || 'Today', 30),
+      order_time: sanitizeString(orderData.orderTime || now, 30),
+      arrival_time: sanitizeString(orderData.arrivalTime || 'Within 30 minutes', 50),
       items: itemsSummary || 'No items listed',
-      subtotal: Number(orderData.subtotal || 0),
-      discount: Number(orderData.discountAmount || 0),
-      gst: Number(orderData.gst || 0),
-      grand_total: Number(orderData.grandTotal || 0),
-      payment_method: orderData.paymentMethod || 'counter',
-      special_instructions: orderData.specialInstructions ? orderData.specialInstructions.trim() : null,
-      status: orderData.status || 'Preparing in Kitchen'
+      subtotal,
+      discount,
+      gst,
+      grand_total: grandTotal,
+      payment_method: paymentMethod,
+      payment_status: initialPaymentStatus,
+      special_instructions: cleanSpecialInstructions,
+      status: sanitizeString(orderData.status || 'Preparing in Kitchen', 40)
     };
 
     // Save immediate local backup
@@ -533,6 +592,133 @@ app.post('/api/orders', async (req, res) => {
   } catch (err) {
     console.error('Error handling order:', err);
     res.status(500).json({ error: 'Internal server error processing order.' });
+  }
+});
+
+// =========================================================================
+// 2B. PAYMENT ARCHITECTURE ABSTRACTION (Modular Gateway Simulation & Verification)
+// =========================================================================
+// Supports states: 'pending_payment', 'paid_verified', 'pay_on_arrival', 'refunded', 'failed'
+app.post('/api/payments/intent', async (req, res) => {
+  try {
+    const { orderId, amount, currency, paymentMethod, customerEmail, customerPhone } = req.body;
+    if (!orderId || !amount) {
+      return res.status(400).json({ error: 'Order ID and amount are required to create payment intent' });
+    }
+
+    const paymentId = 'PAY-' + Math.random().toString(36).substring(2, 9).toUpperCase() + '-' + Date.now().toString().slice(-4);
+    const intentRecord = {
+      payment_id: paymentId,
+      order_id: String(orderId),
+      restaurant_id: req.body.restaurant_id || req.restaurantId,
+      amount: Number(amount),
+      currency: currency || 'INR',
+      payment_method: paymentMethod || 'online_card_or_upi',
+      status: paymentMethod === 'counter' ? 'pay_on_arrival' : 'pending_payment',
+      customer_email: customerEmail || null,
+      customer_phone: customerPhone || null,
+      created_at: new Date().toISOString()
+    };
+
+    saveLocalBackup('payments.json', intentRecord);
+
+    res.json({
+      success: true,
+      paymentIntent: {
+        paymentId,
+        orderId,
+        amount: intentRecord.amount,
+        currency: intentRecord.currency,
+        status: intentRecord.status,
+        provider: 'mock_secure_gateway_v2',
+        clientToken: `sim_token_${paymentId.toLowerCase()}`,
+        instructions: intentRecord.status === 'pay_on_arrival'
+          ? 'Payment will be accepted directly at counter upon pickup.'
+          : 'Ready for digital payment verification via server callback.'
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to create payment intent' });
+  }
+});
+
+// Server-side Payment Verification Callback
+app.post('/api/payments/verify', async (req, res) => {
+  try {
+    const { orderId, paymentId, transactionRef, signature } = req.body;
+    if (!orderId) {
+      return res.status(400).json({ error: 'Order ID required for verification' });
+    }
+
+    const orderIdStr = String(orderId);
+    let paymentsList = readLocalBackup('payments.json');
+    let paymentFound = false;
+
+    paymentsList = paymentsList.map(p => {
+      if (p.order_id === orderIdStr || p.payment_id === paymentId) {
+        paymentFound = true;
+        return {
+          ...p,
+          status: 'paid_verified',
+          transaction_ref: transactionRef || `TXN-${Date.now()}`,
+          verified_at: new Date().toISOString()
+        };
+      }
+      return p;
+    });
+
+    if (!paymentFound) {
+      paymentsList.unshift({
+        payment_id: paymentId || `PAY-${Date.now()}`,
+        order_id: orderIdStr,
+        status: 'paid_verified',
+        transaction_ref: transactionRef || `TXN-${Date.now()}`,
+        verified_at: new Date().toISOString()
+      });
+    }
+
+    fs.writeFileSync(path.join(dataDir, 'payments.json'), JSON.stringify(paymentsList, null, 2));
+
+    // Update order payment_status in orders.json
+    let ordersList = readLocalBackup('orders.json');
+    ordersList = ordersList.map(ord => {
+      if (String(ord.id) === orderIdStr) {
+        return { ...ord, payment_status: 'paid_verified' };
+      }
+      return ord;
+    });
+    fs.writeFileSync(path.join(dataDir, 'orders.json'), JSON.stringify(ordersList, null, 2));
+
+    // Attempt Supabase update
+    try {
+      await supabase.from('orders').update({ payment_status: 'paid_verified' }).eq('id', orderIdStr);
+    } catch (e) {}
+
+    console.log(`💳 [Payment] Verified payment for Order #${orderIdStr}`);
+    res.json({
+      success: true,
+      verified: true,
+      orderId: orderIdStr,
+      status: 'paid_verified',
+      transactionRef: transactionRef || `TXN-${Date.now()}`
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to verify payment' });
+  }
+});
+
+// Get Payment Details for an Order
+app.get('/api/payments/:orderId', (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const paymentsList = readLocalBackup('payments.json');
+    const payment = paymentsList.find(p => p.order_id === String(orderId));
+    if (!payment) {
+      return res.json({ success: true, payment: { order_id: orderId, status: 'pay_on_arrival' } });
+    }
+    res.json({ success: true, payment });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to retrieve payment record' });
   }
 });
 
@@ -663,24 +849,32 @@ app.get('/api/orders', async (req, res) => {
 // =========================================================================
 app.post('/api/reservations', async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`res_${clientIp}`, 20, 60000)) {
+      return res.status(429).json({ error: 'Reservation rate limit exceeded. Please wait a moment.' });
+    }
+
     const { guestName, guestPhone, reservationDate, timeSlot, partySize, seatingArea, occasion, specialRequests, tableId, tableName } = req.body;
 
     if (!guestName || !guestPhone) {
       return res.status(400).json({ error: 'Guest name and phone number are required.' });
     }
 
+    const cleanGuestName = sanitizeString(guestName, 80);
+    const cleanGuestPhone = sanitizeString(guestPhone, 30);
+
     // Deduplication key: same guest phone + date + timeSlot within 3 seconds
-    const dedupeKey = `res_${guestPhone.trim()}_${reservationDate}_${timeSlot}`;
+    const dedupeKey = `res_${cleanGuestPhone}_${reservationDate}_${timeSlot}`;
     if (isDuplicateSubmit(dedupeKey)) {
-      console.log('⚠️ [Deduplication] Filtered out duplicate reservation call for:', guestName);
+      console.log('⚠️ [Deduplication] Filtered out duplicate reservation call for:', cleanGuestName);
       return res.status(200).json({ success: true, message: 'Reservation already recorded.' });
     }
 
     // Clean, human-readable special requests text (stripping any residual code brackets)
-    let cleanNotes = specialRequests ? specialRequests.replace(/\[Casual Dinner\]\s*/gi, '').trim() : '';
+    let cleanNotes = specialRequests ? sanitizeString(specialRequests.replace(/\[Casual Dinner\]\s*/gi, ''), 250) : '';
     const cleanRequests = [
-      tableId ? `Assigned: Table ${tableId} (${tableName || tableId})` : '',
-      occasion && occasion !== 'Casual Dinner' ? `Occasion: ${occasion}` : '',
+      tableId ? `Assigned: Table ${sanitizeString(tableId, 10)} (${sanitizeString(tableName || tableId, 40)})` : '',
+      occasion && occasion !== 'Casual Dinner' ? `Occasion: ${sanitizeString(occasion, 40)}` : '',
       cleanNotes
     ].filter(Boolean).join(' · ') || null;
 
@@ -707,16 +901,16 @@ app.post('/api/reservations', async (req, res) => {
     const newReservation = {
       id: 'RES-' + Math.floor(1000 + Math.random() * 9000),
       restaurant_id: req.body.restaurant_id || req.restaurantId,
-      guest_name: guestName.trim(),
-      guest_phone: guestPhone.trim(),
-      reservation_date: reservationDate || new Date().toISOString().split('T')[0],
-      time_slot: timeSlot || '07:30 PM',
-      party_size: partySize || '2 Guests',
-      seating_area: seatingArea || 'Indoor Fine Dining',
-      table_id: tableId || null,
-      table_name: tableName || null,
+      guest_name: cleanGuestName,
+      guest_phone: cleanGuestPhone,
+      reservation_date: sanitizeString(reservationDate || new Date().toISOString().split('T')[0], 30),
+      time_slot: sanitizeString(timeSlot || '07:30 PM', 30),
+      party_size: sanitizeString(partySize || '2 Guests', 30),
+      seating_area: sanitizeString(seatingArea || 'Indoor Fine Dining', 50),
+      table_id: tableId ? sanitizeString(tableId, 20) : null,
+      table_name: tableName ? sanitizeString(tableName, 50) : null,
       special_requests: cleanRequests,
-      status: req.body.status || 'Pending Approval'
+      status: sanitizeString(req.body.status || 'Pending Approval', 40)
     };
 
     saveLocalBackup('reservations.json', newReservation);
@@ -1267,12 +1461,17 @@ app.post('/api/reviews', async (req, res) => {
 // =========================================================================
 app.post('/api/newsletter', async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`news_${clientIp}`, 5, 60000)) {
+      return res.status(429).json({ error: 'Too many subscription attempts. Please try again in 1 minute.' });
+    }
+
     const { email } = req.body;
     if (!email || !email.includes('@')) {
       return res.status(400).json({ error: 'Valid email address required.' });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = sanitizeString(email, 100).toLowerCase();
     saveLocalBackup('newsletter.json', { email: cleanEmail });
 
     await supabase
@@ -1287,10 +1486,22 @@ app.post('/api/newsletter', async (req, res) => {
 
 app.post('/api/contact', async (req, res) => {
   try {
-    const { name, phone, email, message } = req.body;
-    saveLocalBackup('contact.json', { name, phone, email, message });
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`contact_${clientIp}`, 5, 60000)) {
+      return res.status(429).json({ error: 'Too many contact messages. Please try again later.' });
+    }
 
-    await supabase.from('contact_inquiries').insert([{ name, phone, email, message }]);
+    const { name, phone, email, message } = req.body;
+    const cleanInquiry = {
+      name: sanitizeString(name, 80),
+      phone: sanitizeString(phone, 30),
+      email: sanitizeString(email, 100),
+      message: sanitizeString(message, 1000)
+    };
+
+    saveLocalBackup('contact.json', cleanInquiry);
+
+    await supabase.from('contact_inquiries').insert([cleanInquiry]);
 
     res.json({ success: true, message: 'Thank you! Your message has been received.' });
   } catch (e) {

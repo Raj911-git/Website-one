@@ -1,5 +1,20 @@
 [
   {
+    "id": "RES-5976",
+    "restaurant_id": "00000000-0000-0000-0000-000000000001",
+    "guest_name": "Lady Catherine",
+    "guest_phone": "+91 99999 11111",
+    "reservation_date": "2026-12-25",
+    "time_slot": "08:00 PM",
+    "party_size": "2 Guests",
+    "seating_area": "Indoor Fine Dining",
+    "table_id": "T-VERIFY-1",
+    "table_name": "Grand Balcony",
+    "special_requests": "Assigned: Table T-VERIFY-1 (Grand Balcony)",
+    "status": "Pending Approval",
+    "receivedAt": "2026-11-28T13:51:28.860Z"
+  },
+  {
     "id": "RES-7681",
     "guest_name": "Elena Rostova",
     "guest_phone": "+91 9101414193",

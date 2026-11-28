@@ -1,0 +1,17 @@
+[
+  {
+    "payment_id": "PAY-WV6B1JI-9444",
+    "order_id": "RK-TEST-6061",
+    "restaurant_id": "00000000-0000-0000-0000-000000000001",
+    "amount": 2625,
+    "currency": "INR",
+    "payment_method": "online_card_or_upi",
+    "status": "paid_verified",
+    "customer_email": null,
+    "customer_phone": null,
+    "created_at": "2026-11-28T13:51:29.445Z",
+    "receivedAt": "2026-11-28T13:51:29.445Z",
+    "transaction_ref": "TXN-AURELIA-998811",
+    "verified_at": "2026-11-28T13:51:29.449Z"
+  }
+]
