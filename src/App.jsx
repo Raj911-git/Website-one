@@ -449,7 +449,7 @@ export default function App() {
   return (
     <div className={`min-h-screen flex flex-col transition-all ${
       viewMode === 'landing' 
-        ? 'bg-[#0F0904] text-[#FDFBD4] selection:bg-[#C05800] selection:text-[#FDFBD4]' 
+        ? 'bg-[#1F3D2B] text-[#E8DCC4] selection:bg-[#E8DCC4] selection:text-[#1F3D2B]' 
         : 'bg-[#F0F9F3] text-[#192B1F] selection:bg-[#2E6F40] selection:text-[#CFFFDC]'
     }`}>
       

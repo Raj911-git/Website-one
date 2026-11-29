@@ -6,11 +6,7 @@ import { DISHES } from '../data/dishes';
  * LuxuryCulinaryShowcase
  * ─────────────────────────────────────────────────────────────────
  * Replaces the 3D model with an award-winning interactive culinary
- * experience centerpiece featuring:
- *  • Curated Artisan Highlights with cinematic studio photography
- *  • Interactive dish switcher tabs with real-time badges
- *  • Live Chef's Reserve card with prep time, critique score & ingredients
- *  • Fluid transitions, floating prestige badge, and direct order CTA
+ * experience centerpiece styled in Forest Green (#1F3D2B) and Sand Beige (#E8DCC4)
  */
 export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish }) {
   const showcaseDishes = [
@@ -64,7 +60,7 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
   const [activeIdx, setActiveIdx] = useState(0);
   const activeItem = showcaseDishes[activeIdx];
 
-  // Auto-cycle through items slowly
+  // Auto rotate showcase
   useEffect(() => {
     const timer = setInterval(() => {
       setActiveIdx((prev) => (prev + 1) % showcaseDishes.length);
@@ -73,34 +69,30 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
   }, [showcaseDishes.length]);
 
   return (
-    <div className="relative w-full rounded-3xl overflow-hidden bg-gradient-to-b from-[#221307] via-[#160D05] to-[#0A0502] border border-[#713600]/40 shadow-2xl p-4 sm:p-5">
+    <div className="relative w-full rounded-3xl overflow-hidden bg-[#162D1F]/90 border border-[#E8DCC4]/20 shadow-2xl p-4 sm:p-5">
       
-      {/* Top Ambient Glow (lightweight radial gradients, zero blur cost) */}
-      <div className="absolute top-0 right-1/4 w-72 h-72 pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(192,88,0,0.16) 0%, transparent 70%)' }} aria-hidden="true" />
-      <div className="absolute bottom-0 left-1/4 w-60 h-60 pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(46,111,64,0.12) 0%, transparent 70%)' }} aria-hidden="true" />
-
       {/* Header Pill & Tabs */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 mb-4">
         
         {/* Curated Repertoire Label */}
         <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-[#F2994A] animate-ping" aria-hidden="true" />
-          <span className="text-[11px] uppercase tracking-[0.2em] font-extrabold text-[#FDFBD4]">
+          <div className="w-2 h-2 rounded-full bg-[#E8DCC4] animate-ping" aria-hidden="true" />
+          <span className="text-[11px] uppercase tracking-[0.2em] font-extrabold text-[#E8DCC4]">
             Chef's Reserve Selection
           </span>
         </div>
 
         {/* Quick Tabs */}
-        <div className="flex items-center bg-[#2C1808]/90 backdrop-blur-md p-1 rounded-xl border border-[#713600]/60">
+        <div className="flex items-center bg-[#1F3D2B] p-1 rounded-full border border-[#E8DCC4]/20">
           {showcaseDishes.map((dish, i) => (
             <button
               key={dish.id}
               type="button"
               onClick={() => setActiveIdx(i)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                 activeIdx === i
-                  ? 'bg-[#A84B00] text-[#FFFFFF] shadow-md border border-[#FDFBD4]/30'
-                  : 'text-[#FDFBD4]/80 hover:text-white'
+                  ? 'bg-[#E8DCC4] text-[#1F3D2B] shadow-sm'
+                  : 'text-[#E8DCC4]/70 hover:text-[#E8DCC4]'
               }`}
             >
               {i === 0 ? '🍔 Burger' : i === 1 ? '🍕 Pizza' : '👑 Biryani'}
@@ -111,7 +103,7 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
       </div>
 
       {/* Main Visual Display Card */}
-      <div className="relative rounded-2xl overflow-hidden border border-[#713600]/40 group aspect-[16/11] sm:aspect-[16/10] bg-[#120803]">
+      <div className="relative rounded-2xl overflow-hidden border border-[#E8DCC4]/20 group aspect-[16/11] sm:aspect-[16/10] bg-[#122419]">
         
         {/* Cinematic Imagery */}
         <img
@@ -127,26 +119,25 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
         />
 
         {/* Ambient Dark Gradients */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0A0502] via-[#0A0502]/45 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0A0502]/75 via-transparent to-transparent hidden sm:block" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#14291D] via-[#14291D]/45 to-transparent" />
 
         {/* Floating Top Badge */}
         <div className="absolute top-3.5 left-3.5 flex items-center gap-2">
-          <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#9A4600] text-[#FFFFFF] border border-[#FDFBD4]/30 shadow-lg flex items-center gap-1.5">
-            <Sparkles size={11} className="text-[#FDFBD4]" aria-hidden="true" />
+          <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#E8DCC4] text-[#1F3D2B] shadow-lg flex items-center gap-1.5">
+            <Sparkles size={11} className="text-[#1F3D2B]" aria-hidden="true" />
             <span>{activeItem.tag}</span>
           </span>
-          <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#1A0E04]/90 text-[#CFFFDC] border border-[#2E6F40]/60 backdrop-blur-md">
-            <Award size={11} className="text-[#68BA7F]" aria-hidden="true" />
+          <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#162D1F]/90 text-[#E8DCC4] border border-[#E8DCC4]/30 backdrop-blur-md">
+            <Award size={11} className="text-[#E8DCC4]" aria-hidden="true" />
             <span>{activeItem.rating} ★ Rated</span>
           </span>
         </div>
 
         {/* Floating Top-Right Price Tag */}
         <div className="absolute top-3.5 right-3.5">
-          <div className="px-3.5 py-1.5 rounded-xl bg-[#1A0E04]/95 backdrop-blur-md border border-[#C05800]/60 shadow-xl text-right">
-            <span className="text-[10px] uppercase tracking-wider text-[#F2994A] block font-semibold">Tasting Price</span>
-            <span className="font-serif text-lg sm:text-xl font-bold text-[#FDFBD4]">{activeItem.price}</span>
+          <div className="px-3.5 py-1.5 rounded-full bg-[#162D1F]/95 backdrop-blur-md border border-[#E8DCC4]/40 shadow-xl text-right">
+            <span className="text-[9px] uppercase tracking-wider text-[#E8DCC4]/70 block font-semibold">Tasting Price</span>
+            <span className="text-base sm:text-lg font-bold text-[#E8DCC4]">{activeItem.price}</span>
           </div>
         </div>
 
@@ -154,28 +145,28 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
         <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-10 space-y-2">
           
           <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#8FE0A6] block">
+            <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#E8DCC4]/80 block">
               {activeItem.category} · {activeItem.chef}
             </span>
-            <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#FDFBD4] leading-tight">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#E8DCC4] leading-tight">
               {activeItem.name}
             </h2>
-            <p className="text-xs text-[#FDFBD4]/85 line-clamp-2 font-light leading-relaxed max-w-lg">
+            <p className="text-xs text-[#E8DCC4]/80 line-clamp-2 font-normal leading-relaxed max-w-lg">
               {activeItem.tagline}
             </p>
           </div>
 
           {/* Quick specs pill bar */}
-          <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#FDFBD4]/90">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2A1708]/90 border border-[#713600]/60">
-              <Clock size={11} className="text-[#F2994A]" aria-hidden="true" />
+          <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#E8DCC4]/90">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1F3D2B]/90 border border-[#E8DCC4]/30">
+              <Clock size={11} className="text-[#E8DCC4]" aria-hidden="true" />
               <span>{activeItem.prep} Prep</span>
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2A1708]/90 border border-[#713600]/60">
-              <Flame size={11} className="text-[#F2994A]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1F3D2B]/90 border border-[#E8DCC4]/30">
+              <Flame size={11} className="text-[#E8DCC4]" aria-hidden="true" />
               <span>{activeItem.calories}</span>
             </span>
-            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#192B1F]/90 text-[#CFFFDC] border border-[#2E6F40]/60">
+            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1F3D2B]/90 text-[#E8DCC4] border border-[#E8DCC4]/30">
               <span>🍷 {activeItem.pairing}</span>
             </span>
           </div>
@@ -185,12 +176,12 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
       </div>
 
       {/* Bottom Action Strip */}
-      <div className="mt-3.5 pt-3 border-t border-[#713600]/40 flex items-center justify-between gap-3">
+      <div className="mt-3.5 pt-3 border-t border-[#E8DCC4]/20 flex items-center justify-between gap-3">
         
         {/* Accents preview */}
         <div className="min-w-0">
-          <span className="text-[10px] uppercase tracking-wider text-[#FDFBD4]/75 block">Culinary Craft</span>
-          <span className="text-xs font-medium text-[#FDFBD4]/95 truncate block">
+          <span className="text-[10px] uppercase tracking-wider text-[#E8DCC4]/70 block">Culinary Craft</span>
+          <span className="text-xs font-medium text-[#E8DCC4] truncate block">
             {activeItem.accents}
           </span>
         </div>
@@ -203,7 +194,7 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
             if (onQuickOrderDish) onQuickOrderDish(fullDish);
             if (onEnterApp) onEnterApp('menu');
           }}
-          className="flex-shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9A4600] hover:bg-[#B05200] active:scale-95 text-[#FFFFFF] font-bold text-xs tracking-wide shadow-md transition-all cursor-pointer border border-[#FDFBD4]/25 group"
+          className="flex-shrink-0 inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#E8DCC4] hover:bg-[#F5EFE3] active:scale-95 text-[#1F3D2B] font-bold text-xs tracking-wide shadow-md transition-all cursor-pointer group"
         >
           <span>Order Tasting</span>
           <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
