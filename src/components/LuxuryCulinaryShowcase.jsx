@@ -120,6 +120,7 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
     setIsOrdered(true);
     const fullDish = DISHES.find((d) => d.id === activeItem.id) || DISHES[0];
     if (onQuickOrderDish) onQuickOrderDish(fullDish);
+    if (onEnterApp) onEnterApp('menu');
     setTimeout(() => {
       setIsOrdered(false);
     }, 2000);
@@ -222,7 +223,6 @@ export default function LuxuryCulinaryShowcase({ onEnterApp, onQuickOrderDish })
               alt={activeItem.name}
               width={1000}
               height={680}
-              fetchpriority="high"
               loading="eager"
               decoding="sync"
               className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"

@@ -43,7 +43,7 @@ export default function LandingPage({
         priceEuro: "€18",
         desc: "Creamy buffalo burrata, heirloom vine tomatoes, cold-pressed basil oil, grilled country sourdough.",
         italicNote: "A little taste of summer in Provence",
-        image: "https://images.unsplash.com/photo-1595295333158-4742f28fbd85?auto=format&fit=crop&w=800&q=80",
+        image: "https://images.unsplash.com/photo-1649400454485-b8ad827f929d?auto=format&fit=crop&w=800&q=80",
         tag: "Seasonal Entrée",
         dietary: "Vegetarian",
         terroir: "AOP Provence"
@@ -55,7 +55,7 @@ export default function LandingPage({
         priceEuro: "€21",
         desc: "Hand-cut Atlantic salmon, English cucumber ribbons, citrus emulsion, pink peppercorns, fresh dill.",
         italicNote: "Fresh, vibrant & delicately seasoned",
-        image: "https://images.unsplash.com/photo-1534482421-64566f976cfa?auto=format&fit=crop&w=800&q=80",
+        image: "https://images.unsplash.com/photo-1546010361-3b7b468209e3?auto=format&fit=crop&w=800&q=80",
         tag: "Chef's Cut",
         dietary: "Gluten-Free",
         terroir: "Atlantic Wild"
@@ -81,7 +81,7 @@ export default function LandingPage({
         priceEuro: "€26",
         desc: "Slow-roasted duck leg confit, spiced Griotte cherry reduction, silk potato mousseline, thyme jus.",
         italicNote: "A timeless hearth classic from the Périgord",
-        image: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80",
+        image: "https://images.unsplash.com/photo-1657826181686-a1d28a11e3ae?auto=format&fit=crop&w=800&q=80",
         tag: "Signature Plat",
         dietary: "Gluten-Free",
         terroir: "Périgord Heritage"
@@ -105,7 +105,7 @@ export default function LandingPage({
         priceEuro: "€24",
         desc: "Hand-rolled golden egg ribbons, shaved black truffles, 36-month aged Parmigiano Reggiano, butter emulsion.",
         italicNote: "Earthy, velvety comfort from the pasta board",
-        image: "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80",
+        image: "https://images.unsplash.com/photo-1637408702848-78cb0e6a4ddf?auto=format&fit=crop&w=800&q=80",
         tag: "Handmade Pasta",
         dietary: "Vegetarian",
         terroir: "Alba Truffle"
@@ -119,7 +119,7 @@ export default function LandingPage({
         priceEuro: "€14",
         desc: "Slow-caramelized Braeburn apples, flaky butter puff pastry, quenelle of Normandy Isigny crème fraîche.",
         italicNote: "Baked fresh throughout the afternoon",
-        image: "https://images.unsplash.com/photo-1587314168485-3236d6710814?auto=format&fit=crop&w=800&q=80",
+        image: "https://images.unsplash.com/photo-1748621410882-7466fbb84648?auto=format&fit=crop&w=800&q=80",
         tag: "French Classic",
         dietary: "Vegetarian",
         terroir: "Normandy Butter"
@@ -131,7 +131,7 @@ export default function LandingPage({
         priceEuro: "€12",
         desc: "72% Valrhona single-origin dark chocolate, cold-pressed olive oil drizzle, flaky Maldon sea salt.",
         italicNote: "Pure Parisian indulgence with deep cacao",
-        image: "https://images.unsplash.com/photo-1579372786545-d24232daf58c?auto=format&fit=crop&w=800&q=80",
+        image: "https://images.unsplash.com/photo-1678436655716-3f33818e5311?auto=format&fit=crop&w=800&q=80",
         tag: "Pure Valrhona",
         dietary: "Vegetarian",
         terroir: "Grand Cru 72%"
@@ -143,7 +143,7 @@ export default function LandingPage({
         priceEuro: "€15",
         desc: "Crisp choux buns, roasted Piedmont hazelnut gelato, warm pour of bitter Guanaja chocolate ganache.",
         italicNote: "A theatrical classic served warm",
-        image: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80",
+        image: "https://images.unsplash.com/photo-1786918466306-74a80ea8f3ab?auto=format&fit=crop&w=800&q=80",
         tag: "Pâtisserie",
         dietary: "Vegetarian",
         terroir: "Piedmont Nut"
@@ -272,6 +272,15 @@ export default function LandingPage({
             >
               Visit us
             </button>
+            <button 
+              type="button"
+              onClick={() => onEnterApp('dashboard')}
+              className="px-4 py-1.5 rounded-full transition-all cursor-pointer bg-[#E8DCC4]/20 hover:bg-[#E8DCC4] text-[#E8DCC4] hover:text-[#1F3D2B] font-bold flex items-center gap-1.5 shadow-sm"
+            >
+              <Sparkles size={12} className="text-[#E8DCC4] group-hover:text-[#1F3D2B]" />
+              <span>Dining Portal</span>
+              <span>&rarr;</span>
+            </button>
           </nav>
 
           {/* Right Action Buttons */}
@@ -287,18 +296,6 @@ export default function LandingPage({
               </button>
             )}
 
-            {onOpenOrders && orders && orders.length > 0 && (
-              <button
-                type="button"
-                onClick={onOpenOrders}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#E8DCC4] bg-[#162D1F]/90 hover:bg-[#162D1F] border border-[#E8DCC4]/30 transition cursor-pointer"
-                title="Track Active Dining Orders"
-              >
-                <Clock size={12} className="text-[#E8DCC4]" />
-                <span>Orders ({orders.length})</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={onOpenReservation}
@@ -308,19 +305,14 @@ export default function LandingPage({
               <ArrowUpRight size={13} aria-hidden="true" />
             </button>
 
+            {/* Prominent Dining Portal Button */}
             <button
               type="button"
-              onClick={onOpenCart || (() => scrollToSection('menu'))}
-              className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-xs tracking-wide shadow-md hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer relative"
-              aria-label={`Open Dining Bag with ${cartCount} items`}
+              onClick={() => onEnterApp('dashboard')}
+              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-xs tracking-wide shadow-md hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer"
             >
-              <ShoppingBag size={14} className="text-[#1F3D2B]" />
-              <span>Dining Bag</span>
-              {cartCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-[#1F3D2B] text-[#E8DCC4] text-[10px] font-mono font-bold flex items-center justify-center ml-0.5 shadow-sm">
-                  {cartCount}
-                </span>
-              )}
+              <span>Dining Portal</span>
+              <ArrowRight size={13} aria-hidden="true" />
             </button>
           </div>
 
@@ -373,22 +365,31 @@ export default function LandingPage({
             At your reserved table or prepared for your exact arrival.
           </p>
 
-          {/* Two Centered Action Pill Buttons */}
+          {/* Action Pill Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mb-12 sm:mb-16">
             <button
               type="button"
-              onClick={() => scrollToSection('menu')}
-              className="px-8 sm:px-9 py-3.5 sm:py-4 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-sm tracking-wide shadow-xl hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              onClick={() => onEnterApp('dashboard')}
+              className="px-8 sm:px-9 py-3.5 sm:py-4 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-sm tracking-wide shadow-xl hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer flex items-center gap-2"
             >
-              Explore Our Menu
+              <span>Enter Dining Portal</span>
+              <ArrowRight size={16} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => scrollToSection('menu')}
+              className="px-7 sm:px-8 py-3.5 sm:py-4 rounded-full bg-[#1F3D2B]/70 hover:bg-[#1F3D2B] text-[#E8DCC4] border border-[#E8DCC4]/40 font-semibold text-sm tracking-wide backdrop-blur-md hover:border-[#E8DCC4] active:scale-95 transition-all cursor-pointer"
+            >
+              Explore Seasonal Menu
             </button>
 
             <button
               type="button"
               onClick={onOpenReservation}
-              className="px-8 sm:px-9 py-3.5 sm:py-4 rounded-full bg-[#1F3D2B]/50 hover:bg-[#1F3D2B]/80 text-[#E8DCC4] border border-[#E8DCC4]/30 font-semibold text-sm tracking-wide backdrop-blur-md hover:border-[#E8DCC4]/60 active:scale-95 transition-all cursor-pointer"
+              className="px-7 sm:px-8 py-3.5 sm:py-4 rounded-full bg-[#1F3D2B]/50 hover:bg-[#1F3D2B]/80 text-[#E8DCC4] border border-[#E8DCC4]/30 font-semibold text-sm tracking-wide backdrop-blur-md hover:border-[#E8DCC4]/60 active:scale-95 transition-all cursor-pointer"
             >
-              Reserve a table
+              Reserve a Table
             </button>
           </div>
 
@@ -682,38 +683,22 @@ export default function LandingPage({
                     <button
                       type="button"
                       onClick={() => {
-                        setOrderedDishId(dish.id);
                         const full = DISHES.find(d => d.id === dish.id) || DISHES[0];
                         if (onQuickOrderDish) onQuickOrderDish(full);
-                        setTimeout(() => {
-                          setOrderedDishId(null);
-                        }, 1800);
+                        if (onEnterApp) onEnterApp('menu');
                       }}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all duration-300 cursor-pointer ${
-                        orderedDishId === dish.id
-                          ? 'bg-[#1F3D2B] text-[#E8DCC4] shadow-md scale-95'
-                          : 'bg-[#1F3D2B]/10 hover:bg-[#1F3D2B] text-[#1F3D2B] hover:text-[#E8DCC4]'
-                      }`}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all duration-300 cursor-pointer bg-[#1F3D2B] text-[#E8DCC4] hover:bg-[#162D1F] shadow-sm active:scale-95"
                     >
-                      {orderedDishId === dish.id ? (
-                        <>
-                          <span className="w-3.5 h-3.5 flex items-center justify-center font-mono">✓</span>
-                          <span>Ajouté à la commande</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Add to dining order</span>
-                          <ArrowRight size={13} />
-                        </>
-                      )}
+                      <span>Order in Portal</span>
+                      <ArrowRight size={13} />
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => scrollToSection('chef-selection')}
-                      className="text-[11px] font-semibold text-[#1F3D2B]/70 hover:text-[#1F3D2B] transition-colors cursor-pointer"
+                      onClick={() => onEnterApp('menu')}
+                      className="text-[11px] font-semibold text-[#1F3D2B]/80 hover:text-[#1F3D2B] hover:underline transition-colors cursor-pointer"
                     >
-                      Voir le Studio &rarr;
+                      Full Repertoire &rarr;
                     </button>
                   </div>
                 </article>
@@ -857,10 +842,10 @@ export default function LandingPage({
 
                   <button
                     type="button"
-                    onClick={onOpenCart || (() => scrollToSection('menu'))}
+                    onClick={() => onEnterApp('dashboard')}
                     className="inline-flex items-center gap-2 px-8 py-3.5 rounded-sm bg-[#E8DCC4] text-[#1F3D2B] hover:bg-[#F5EFE3] text-xs font-bold tracking-wider shadow-md transition-all duration-300 cursor-pointer"
                   >
-                    <span>Dining Bag & Checkout</span>
+                    <span>Open Dining Portal</span>
                     <ArrowRight size={13} />
                   </button>
                 </div>
@@ -932,7 +917,17 @@ export default function LandingPage({
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#1F3D2B]/75">
-              <p>© 2026 Maison Aurelia. A restaurant design concept.</p>
+              <div className="flex items-center gap-3">
+                <p>© 2026 Maison Aurelia. A restaurant design concept.</p>
+                <span className="text-[#1F3D2B]/40">•</span>
+                <button
+                  type="button"
+                  onClick={() => onEnterApp('dashboard')}
+                  className="font-bold text-[#1F3D2B] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>✦ Enter Dining Portal</span>
+                </button>
+              </div>
               
               <button 
                 type="button"

@@ -130,13 +130,17 @@ export default function App() {
   const [isOrdersModalOpen, setIsOrdersModalOpen] = useState(false);
   const [legalModalConfig, setLegalModalConfig] = useState({ isOpen: false, tab: 'privacy' });
 
-  // Sync hash (#admin) and browser back/forward navigation
+  // Sync hash (#admin, #portal) and browser back/forward navigation
   useEffect(() => {
     const checkHash = () => {
-      if (window.location.hash === '#admin') {
+      const h = window.location.hash;
+      const params = new URLSearchParams(window.location.search);
+      if (h === '#admin') {
         setViewMode('admin');
-      } else {
-        setViewMode(prev => (prev === 'admin' ? 'portal' : prev));
+      } else if (h === '#portal' || params.get('view') === 'portal') {
+        setViewMode('portal');
+      } else if (h === '#landing' || params.get('view') === 'landing') {
+        setViewMode('landing');
       }
     };
 
@@ -440,11 +444,17 @@ export default function App() {
   const handleEnterApp = (targetTab = 'dashboard') => {
     setActiveTab(targetTab);
     setViewMode('portal');
+    try {
+      window.location.hash = '#portal';
+    } catch(e) {}
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleReturnToLanding = () => {
     setViewMode('landing');
+    try {
+      window.location.hash = '#landing';
+    } catch(e) {}
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
