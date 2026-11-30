@@ -26,6 +26,7 @@ export default function LandingPage({
   favoritesCount,
   cartCount = 0,
   orders = [],
+  reservations = [],
   onOpenAdmin,
   onOpenLegal
 }) {
@@ -293,6 +294,18 @@ export default function LandingPage({
                 title="Staff Operations & Management"
               >
                 <span>🔒 Staff</span>
+              </button>
+            )}
+
+            {((reservations && reservations.length > 0) || (orders && orders.length > 0)) && onOpenOrders && (
+              <button
+                type="button"
+                onClick={() => onOpenOrders(reservations.length > 0 ? 'reservations' : 'orders')}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#E8DCC4]/20 hover:bg-[#E8DCC4] text-[#E8DCC4] hover:text-[#1F3D2B] border border-[#E8DCC4]/30 transition-all cursor-pointer"
+                title="View your active reservations and orders"
+              >
+                <Calendar size={12} />
+                <span>My Bookings ({reservations.length})</span>
               </button>
             )}
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   ShoppingBag, 
   Clock, 
@@ -72,6 +72,12 @@ export default function MyOrdersView({
 }) {
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab); // 'orders' | 'reservations'
   const [selectedVoucherRes, setSelectedVoucherRes] = useState(null);
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setActiveSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
 
   return (
     <div className="space-y-6">

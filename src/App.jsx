@@ -41,8 +41,14 @@ export default function App() {
   // Dishes state
   const [dishes, setDishes] = useState(DISHES);
 
-  // Favorites state: Initially 7 dishes saved to wishlist to match reference image
-  const [favorites, setFavorites] = useState([1, 2, 3, 4, 5, 6, 7]);
+  // Favorites state: Persisted in localStorage so changes survive page refreshes
+  const [favorites, setFavorites] = useState(() => {
+    try {
+      const saved = localStorage.getItem('maison_favorites');
+      if (saved) return JSON.parse(saved);
+    } catch(e) {}
+    return [1, 2, 3, 4, 5, 6, 7];
+  });
 
   // Cart state: items with id, name, price, prepTime, image, quantity
   const [cart, setCart] = useState([]);
@@ -128,6 +134,7 @@ export default function App() {
   const [isReservationOpen, setIsReservationOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isOrdersModalOpen, setIsOrdersModalOpen] = useState(false);
+  const [ordersModalSubTab, setOrdersModalSubTab] = useState('orders'); // 'orders' | 'reservations'
   const [legalModalConfig, setLegalModalConfig] = useState({ isOpen: false, tab: 'privacy' });
 
   // Sync hash (#admin, #portal) and browser back/forward navigation
@@ -139,7 +146,8 @@ export default function App() {
         setViewMode('admin');
       } else if (h === '#portal' || params.get('view') === 'portal') {
         setViewMode('portal');
-      } else if (h === '#landing' || params.get('view') === 'landing') {
+      } else {
+        // Return to homepage (landing page) when hash is empty, #landing, or on browser back arrow
         setViewMode('landing');
       }
     };
@@ -199,25 +207,66 @@ export default function App() {
         customerDeletedList = JSON.parse(localStorage.getItem('rk_customer_deleted_res') || '[]');
       } catch(e) {}
 
+      let myIds = [];
+      let myPhones = [];
+      try {
+        myIds = JSON.parse(localStorage.getItem('rk_my_res_ids') || '[]');
+        myPhones = JSON.parse(localStorage.getItem('rk_my_booking_phones') || '[]');
+      } catch(e) {}
+      const userPhone = (userProfile.phone || '+91 9101414193').replace(/\s+/g, '');
+      if (userPhone && !myPhones.includes(userPhone)) myPhones.push(userPhone);
+
       if (Array.isArray(liveRes)) {
         setCustomerReservations(prev => {
-          const userPhone = (userProfile.phone || '+91 9101414193').replace(/\s+/g, '');
-          const matched = liveRes
-            .map((r, i) => ({ ...r, id: r.id || `RES-${1000 + i}` }))
-            .filter(r => {
-              const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
-              const idStr = String(r.id);
-              const phoneKey = `${rPhone}_${r.reservation_date || ''}_${r.time_slot || ''}`;
-              if (customerDeletedList.includes(idStr) || customerDeletedList.includes(phoneKey)) {
-                return false;
-              }
-              return (rPhone && rPhone === userPhone) || prev.some(p => String(p.id) === idStr);
-            });
+          // Map of live reservations for quick status lookup
+          const liveMap = new Map();
+          liveRes.forEach((r, i) => {
+            const assignedId = String(r.id || `RES-${1000 + i}`);
+            const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
+            const phoneKey = `${rPhone}_${r.reservation_date || ''}_${r.time_slot || ''}`;
+            liveMap.set(assignedId, r);
+            if (phoneKey) liveMap.set(phoneKey, r);
+          });
+
+          // 1. Keep existing customer reservations and update their status from live backend if available
+          const updatedPrev = prev.map(p => {
+            const pid = String(p.id);
+            const pPhone = (p.guest_phone || p.guestPhone || '').replace(/\s+/g, '');
+            const phoneKey = `${pPhone}_${p.reservation_date || ''}_${p.time_slot || ''}`;
+            const liveMatch = liveMap.get(pid) || (phoneKey ? liveMap.get(phoneKey) : null);
+            if (liveMatch) {
+              return { ...p, ...liveMatch, status: liveMatch.status || p.status };
+            }
+            return p;
+          }).filter(r => {
+            const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
+            const idStr = String(r.id);
+            const phoneKey = `${rPhone}_${r.reservation_date || ''}_${r.time_slot || ''}`;
+            return !customerDeletedList.includes(idStr) && !customerDeletedList.includes(phoneKey);
+          });
+
+          // 2. Add any matching reservations from liveRes that match our phone or saved IDs
+          const existingIds = new Set(updatedPrev.map(p => String(p.id)));
+          liveRes.forEach((r, i) => {
+            const idStr = String(r.id || `RES-${1000 + i}`);
+            const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
+            const phoneKey = `${rPhone}_${r.reservation_date || ''}_${r.time_slot || ''}`;
+
+            if (customerDeletedList.includes(idStr) || customerDeletedList.includes(phoneKey)) {
+              return;
+            }
+
+            const isMine = myIds.includes(idStr) || myPhones.some(p => p && (rPhone.includes(p) || p.includes(rPhone)));
+            if (isMine && !existingIds.has(idStr)) {
+              updatedPrev.unshift({ ...r, id: idStr });
+              existingIds.add(idStr);
+            }
+          });
 
           try {
-            localStorage.setItem('rk_customer_reservations', JSON.stringify(matched));
+            localStorage.setItem('rk_customer_reservations', JSON.stringify(updatedPrev));
           } catch(e) {}
-          return matched;
+          return updatedPrev;
         });
       }
     } catch (err) {
@@ -238,6 +287,22 @@ export default function App() {
   }, [viewMode]);
 
   const handleReservationSuccess = (newRes) => {
+    try {
+      const myIds = JSON.parse(localStorage.getItem('rk_my_res_ids') || '[]');
+      if (newRes.id && !myIds.includes(String(newRes.id))) {
+        myIds.push(String(newRes.id));
+        localStorage.setItem('rk_my_res_ids', JSON.stringify(myIds));
+      }
+      const phone = (newRes.guest_phone || newRes.guestPhone || '').replace(/\s+/g, '');
+      if (phone) {
+        const myPhones = JSON.parse(localStorage.getItem('rk_my_booking_phones') || '[]');
+        if (!myPhones.includes(phone)) {
+          myPhones.push(phone);
+          localStorage.setItem('rk_my_booking_phones', JSON.stringify(myPhones));
+        }
+      }
+    } catch(e) {}
+
     setCustomerReservations(prev => {
       const updated = [newRes, ...prev.filter(r => String(r.id) !== String(newRes.id))];
       try {
@@ -245,7 +310,8 @@ export default function App() {
       } catch(e) {}
       return updated;
     });
-    syncCustomerReservations();
+
+    setOrdersModalSubTab('reservations');
     showToast(`Table inquiry #${newRes.id || 'RES'} sent! Manager will review.`);
   };
 
@@ -319,7 +385,7 @@ export default function App() {
     } catch(e) {
       window.location.hash = '';
     }
-    setViewMode('portal');
+    setViewMode('landing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -486,12 +552,16 @@ export default function App() {
           onEnterApp={handleEnterApp}
           onOpenReservation={() => setIsReservationOpen(true)}
           onOpenCart={() => setIsCartOpen(true)}
-          onOpenOrders={() => setIsOrdersModalOpen(true)}
+          onOpenOrders={(subTab = 'orders') => {
+            setOrdersModalSubTab(subTab);
+            setIsOrdersModalOpen(true);
+          }}
           onOpenProfile={() => setIsProfileOpen(true)}
           onQuickOrderDish={handleQuickOrderDish}
           favoritesCount={favorites.length}
           cartCount={totalCartCount}
           orders={orders}
+          reservations={customerReservations}
           onOpenAdmin={handleOpenAdmin}
           onOpenLegal={(tab) => setLegalModalConfig({ isOpen: true, tab: tab || 'privacy' })}
         />
@@ -603,7 +673,10 @@ export default function App() {
                     onUpdateCartQty={handleUpdateCartQty}
                     onExploreMenu={() => setActiveTab('menu')}
                     onOpenReservation={() => setIsReservationOpen(true)}
-                    onViewReservations={() => handleEnterApp('orders')}
+                    onViewReservations={() => {
+                      setOrdersModalSubTab('reservations');
+                      handleEnterApp('orders');
+                    }}
                     ordersCount={orders.length}
                     reservations={customerReservations}
                     userProfile={userProfile}
@@ -629,6 +702,7 @@ export default function App() {
                   <MyOrdersView
                     orders={orders}
                     reservations={customerReservations}
+                    initialSubTab={ordersModalSubTab}
                     onExploreMenu={() => setActiveTab('menu')}
                     onReorder={handleReorder}
                     onOpenReservation={() => setIsReservationOpen(true)}
@@ -740,6 +814,7 @@ export default function App() {
         onReservationSuccess={handleReservationSuccess}
         onViewReservations={() => {
           setIsReservationOpen(false);
+          setOrdersModalSubTab('reservations');
           setIsOrdersModalOpen(true);
         }}
       />
@@ -784,6 +859,7 @@ export default function App() {
               <MyOrdersView 
                 orders={orders}
                 reservations={customerReservations}
+                initialSubTab={ordersModalSubTab}
                 onExploreMenu={() => {
                   setIsOrdersModalOpen(false);
                   const el = document.getElementById('menu');
