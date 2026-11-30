@@ -13,7 +13,7 @@
     "capacity": 2,
     "zone": "Indoor Fine Dining (AC)",
     "status": "reserved",
-    "currentGuest": "Elena Rostova (4 Guests (Family Table))"
+    "currentGuest": null
   },
   {
     "id": "T3",

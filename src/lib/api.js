@@ -6,6 +6,40 @@ import {
   isSupabaseConfigured
 } from './supabase';
 
+// =========================================================================
+// STAFF CRYPTOGRAPHIC SESSION & AUTH TOKEN MANAGEMENT
+// =========================================================================
+let inMemoryToken = '';
+
+export function getAuthToken() {
+  try {
+    return sessionStorage.getItem('maison_staff_token') || inMemoryToken || '';
+  } catch (e) {
+    return inMemoryToken || '';
+  }
+}
+
+export function setAuthToken(token) {
+  inMemoryToken = token || '';
+  try {
+    if (token) {
+      sessionStorage.setItem('maison_staff_token', token);
+    } else {
+      sessionStorage.removeItem('maison_staff_token');
+    }
+  } catch (e) {}
+}
+
+export function getAuthHeaders(customHeaders = {}) {
+  const token = getAuthToken();
+  const headers = { ...customHeaders };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+    headers['x-staff-token'] = token;
+  }
+  return headers;
+}
+
 export async function submitOrderToBackend(orderData) {
   try {
     const res = await fetch('/api/orders', {
@@ -99,7 +133,7 @@ export async function saveRestaurantConfig(configData) {
   try {
     const res = await fetch('/api/restaurant/config', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(configData)
     });
     if (res.ok) {
@@ -114,7 +148,9 @@ export async function saveRestaurantConfig(configData) {
 // Fetch Customer Profile by Phone
 export async function fetchCustomerProfile(phone) {
   try {
-    const res = await fetch(`/api/customer/profile?phone=${encodeURIComponent(phone)}`);
+    const res = await fetch(`/api/customer/profile?phone=${encodeURIComponent(phone)}`, {
+      headers: getAuthHeaders()
+    });
     if (res.ok) {
       const data = await res.json();
       if (data && data.profile) return data.profile;
@@ -130,7 +166,7 @@ export async function saveCustomerProfile(profileData) {
   try {
     const res = await fetch('/api/customer/profile', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(profileData)
     });
     if (res.ok) return await res.json();
@@ -143,7 +179,9 @@ export async function saveCustomerProfile(profileData) {
 // Fetch Restaurant Analytics & Financial Overview
 export async function fetchRestaurantAnalytics() {
   try {
-    const res = await fetch('/api/analytics');
+    const res = await fetch('/api/analytics', {
+      headers: getAuthHeaders()
+    });
     if (res.ok) {
       const data = await res.json();
       if (data && data.metrics) return data.metrics;
@@ -180,7 +218,9 @@ export async function submitContactToBackend(contactData) {
 
 export async function fetchOrdersFromBackend() {
   try {
-    const res = await fetch('/api/orders');
+    const res = await fetch('/api/orders', {
+      headers: getAuthHeaders()
+    });
     if (res.ok) return await res.json();
   } catch (e) {}
 
@@ -201,7 +241,9 @@ export async function fetchOrdersFromBackend() {
 
 export async function fetchReservationsFromBackend() {
   try {
-    const res = await fetch('/api/reservations');
+    const res = await fetch('/api/reservations', {
+      headers: getAuthHeaders()
+    });
     if (res.ok) return await res.json();
   } catch (e) {}
 
@@ -224,7 +266,7 @@ export async function updateOrderStatusInBackend(orderId, status) {
   try {
     const res = await fetch(`/api/orders/${orderId}/status`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ status })
     });
     if (res.ok) return await res.json();
@@ -244,7 +286,7 @@ export async function updateReservationStatusInBackend(resId, status) {
   try {
     const res = await fetch(`/api/reservations/${resId}/status`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ status })
     });
     if (res.ok) return await res.json();
@@ -264,7 +306,8 @@ export async function updateReservationStatusInBackend(resId, status) {
 export async function deleteOrderFromBackend(orderId) {
   try {
     const res = await fetch(`/api/orders/${orderId}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      headers: getAuthHeaders()
     });
     if (res.ok) return await res.json();
   } catch (e) {}
@@ -281,7 +324,8 @@ export async function deleteOrderFromBackend(orderId) {
 export async function clearCompletedOrdersFromBackend() {
   try {
     const res = await fetch('/api/orders/clear-completed', {
-      method: 'POST'
+      method: 'POST',
+      headers: getAuthHeaders()
     });
     if (res.ok) return await res.json();
   } catch (e) {}
@@ -292,7 +336,7 @@ export async function deleteReservationFromBackend(resId, resObj = null) {
   try {
     const res = await fetch(`/api/reservations/${resId}`, {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         guestPhone: resObj ? (resObj.guest_phone || resObj.guestPhone) : null,
         reservationDate: resObj ? (resObj.reservation_date || resObj.reservationDate) : null,
@@ -315,7 +359,8 @@ export async function deleteReservationFromBackend(resId, resObj = null) {
 export async function clearCompletedReservationsFromBackend() {
   try {
     const res = await fetch('/api/reservations/clear-completed', {
-      method: 'POST'
+      method: 'POST',
+      headers: getAuthHeaders()
     });
     if (res.ok) return await res.json();
   } catch (e) {}
@@ -412,7 +457,7 @@ export async function verifyPaymentOnBackend(verificationData) {
   try {
     const res = await fetch('/api/payments/verify', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(verificationData)
     });
     if (res.ok) return await res.json();

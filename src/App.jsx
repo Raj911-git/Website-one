@@ -127,6 +127,7 @@ export default function App() {
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [isReservationOpen, setIsReservationOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isOrdersModalOpen, setIsOrdersModalOpen] = useState(false);
   const [legalModalConfig, setLegalModalConfig] = useState({ isOpen: false, tab: 'privacy' });
 
   // Sync hash (#admin) and browser back/forward navigation
@@ -389,10 +390,11 @@ export default function App() {
     setIsCartOpen(true);
   };
 
-  // Quick order dish from landing page
+  // Quick order dish from main website
   const handleQuickOrderDish = (dish) => {
     handleAddToCart(dish);
-    showToast(`Added ${dish.name} to cart. Opening order portal...`);
+    showToast(`Added ${dish.name} to your dining order!`);
+    setIsCartOpen(true);
   };
 
   // Reorder items from past order
@@ -470,22 +472,19 @@ export default function App() {
           }}
         />
       ) : viewMode === 'landing' ? (
-        <>
-          <LandingPage
-            onEnterApp={handleEnterApp}
-            onOpenReservation={() => setIsReservationOpen(true)}
-            onQuickOrderDish={handleQuickOrderDish}
-            favoritesCount={favorites.length}
-            cartCount={totalCartCount}
-            onOpenAdmin={handleOpenAdmin}
-          />
-          <Footer
-            setActiveTab={(tab) => handleEnterApp(tab)}
-            onOpenReservation={() => setIsReservationOpen(true)}
-            onOpenAdmin={handleOpenAdmin}
-            onOpenLegal={(tab) => setLegalModalConfig({ isOpen: true, tab: tab || 'privacy' })}
-          />
-        </>
+        <LandingPage
+          onEnterApp={handleEnterApp}
+          onOpenReservation={() => setIsReservationOpen(true)}
+          onOpenCart={() => setIsCartOpen(true)}
+          onOpenOrders={() => setIsOrdersModalOpen(true)}
+          onOpenProfile={() => setIsProfileOpen(true)}
+          onQuickOrderDish={handleQuickOrderDish}
+          favoritesCount={favorites.length}
+          cartCount={totalCartCount}
+          orders={orders}
+          onOpenAdmin={handleOpenAdmin}
+          onOpenLegal={(tab) => setLegalModalConfig({ isOpen: true, tab: tab || 'privacy' })}
+        />
       ) : (
         /* =========================================================================
             VIEW 2: RESTAURANT ORDERING & ACCOUNT PORTAL (Reference Layout)
@@ -718,8 +717,7 @@ export default function App() {
           onViewOrders={() => {
             setIsSuccessModalOpen(false);
             setLastPlacedOrder(null);
-            setViewMode('portal');
-            setActiveTab('orders');
+            setIsOrdersModalOpen(true);
           }}
         />
       )}
@@ -732,8 +730,7 @@ export default function App() {
         onReservationSuccess={handleReservationSuccess}
         onViewReservations={() => {
           setIsReservationOpen(false);
-          setViewMode('portal');
-          setActiveTab('orders');
+          setIsOrdersModalOpen(true);
         }}
       />
 
@@ -747,6 +744,53 @@ export default function App() {
           showToast('Profile information updated successfully');
         }}
       />
+
+      {/* Dining Orders & Reservations Tracking Modal */}
+      {isOrdersModalOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in">
+          <div className="bg-[#E8DCC4] text-[#1F3D2B] w-full max-w-4xl max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col border border-[#1F3D2B]/20">
+            {/* Modal Header */}
+            <div className="p-4 sm:p-6 bg-[#1F3D2B] text-[#E8DCC4] flex items-center justify-between border-b border-[#E8DCC4]/20">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#162D1F] border border-[#E8DCC4]/30 flex items-center justify-center text-[#E8DCC4]">
+                  <ShoppingBag size={18} />
+                </div>
+                <div>
+                  <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight">Your Dining & Reservations</h2>
+                  <p className="text-xs text-[#E8DCC4]/70">Track live orders and confirmed tables at Maison Aurelia</p>
+                </div>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setIsOrdersModalOpen(false)}
+                className="w-9 h-9 rounded-full bg-[#162D1F] hover:bg-[#E8DCC4] hover:text-[#1F3D2B] text-[#E8DCC4] flex items-center justify-center transition cursor-pointer text-sm font-bold"
+                aria-label="Close orders modal"
+              >
+                ✕
+              </button>
+            </div>
+            {/* Modal Content */}
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-[#F4EDE0]">
+              <MyOrdersView 
+                orders={orders}
+                reservations={customerReservations}
+                onExploreMenu={() => {
+                  setIsOrdersModalOpen(false);
+                  const el = document.getElementById('menu');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+                onReorder={handleReorder}
+                onOpenReservation={() => {
+                  setIsOrdersModalOpen(false);
+                  setIsReservationOpen(true);
+                }}
+                onDeleteOrder={handleDeleteCustomerOrder}
+                onDeleteReservation={handleDeleteCustomerReservation}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Legal & Privacy Policy Modal */}
       <LegalModal

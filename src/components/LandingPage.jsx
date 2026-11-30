@@ -1,109 +1,179 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
-  Sparkles, 
   ArrowRight, 
-  Clock, 
+  ArrowUpRight,
   Star, 
   MapPin, 
   Phone, 
-  Calendar, 
-  ShoppingBag, 
-  Heart, 
-  UtensilsCrossed, 
-  ChefHat, 
-  Flame, 
-  CheckCircle2, 
-  ShieldCheck, 
-  ChevronRight, 
-  Award,
-  Layers,
-  ArrowUpRight,
-  Wine,
-  Building2,
-  Crown,
-  Compass,
-  Sprout
+  Clock,
+  Sparkles,
+  ShoppingBag,
+  Calendar,
+  UtensilsCrossed,
+  ChefHat,
+  ChevronRight,
+  ArrowDown
 } from 'lucide-react';
-import { RESTAURANT_INFO, REVIEWS } from '../data/reviews';
 import { DISHES } from '../data/dishes';
 import LuxuryCulinaryShowcase from './LuxuryCulinaryShowcase';
 
 export default function LandingPage({ 
   onEnterApp, 
   onOpenReservation, 
+  onOpenCart,
+  onOpenOrders,
   onQuickOrderDish,
   favoritesCount,
-  cartCount,
-  onOpenAdmin
+  cartCount = 0,
+  orders = [],
+  onOpenAdmin,
+  onOpenLegal
 }) {
-  // Curated Signature Showcase
-  const luxurySignatures = [
-    {
-      id: 8,
-      name: "Sovereign Saffron Handi",
-      tagline: "Slow-simmered Awadhi basmati sealed in terracotta with 24K gold leaf and 24 regal spices",
-      price: "₹490",
-      rating: "4.95",
-      prep: "25 min",
-      image: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&fm=webp&q=75",
-      tag: "Chef's Crown Jewel",
-      category: "Signature Gastronomy"
-    },
-    {
-      id: 1,
-      name: "Prime Wagyu & Truffle Brioche",
-      tagline: "Double aged cheddar, charred shallot confit, house truffle glaze, on toasted brioche",
-      price: "₹380",
-      rating: "4.9",
-      prep: "18 min",
-      image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&fm=webp&q=75",
-      tag: "Gourmet Artisanal",
-      category: "Artisan Bites"
-    },
-    {
-      id: 3,
-      name: "White Truffle Tagliatelle",
-      tagline: "Hand-rolled ribbons tossed in white truffle emulsion, wild foraged porcini, and aged parmesan crisps",
-      price: "₹420",
-      rating: "4.85",
-      prep: "17 min",
-      image: "https://images.unsplash.com/photo-1621996346565-e3d5d6281699?auto=format&fit=crop&w=800&fm=webp&q=75",
-      tag: "Michelin Selection",
-      category: "Handmade Pasta"
-    },
-    {
-      id: 2,
-      name: "24-Hour Velouté Makhani",
-      tagline: "Tender farm-raised poultry simmered overnight over slow embers with organic wild fenugreek",
-      price: "₹395",
-      rating: "4.92",
-      prep: "20 min",
-      image: "https://images.unsplash.com/photo-1588166524941-3bf61a9c41db?auto=format&fit=crop&w=800&fm=webp&q=75",
-      tag: "Hearthside Classic",
-      category: "Mains"
-    }
-  ];
-
-  const [activeSignatureIdx, setActiveSignatureIdx] = useState(0);
-  const activeDish = luxurySignatures[activeSignatureIdx];
+  const [activeMenuCategory, setActiveMenuCategory] = useState('entrees');
   const [activeNav, setActiveNav] = useState('home');
+  const [orderedDishId, setOrderedDishId] = useState(null);
 
-  // Auto rotate signature dish
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveSignatureIdx((prev) => (prev + 1) % luxurySignatures.length);
-    }, 7000);
-    return () => clearInterval(timer);
-  }, [luxurySignatures.length]);
+  // Seasonal French Bistro Menu Items (Curated, high-resolution, verified culinary imagery)
+  const seasonalMenu = {
+    entrees: [
+      {
+        id: 5,
+        name: "Burrata du jardin",
+        price: "₹420",
+        priceEuro: "€18",
+        desc: "Creamy buffalo burrata, heirloom vine tomatoes, cold-pressed basil oil, grilled country sourdough.",
+        italicNote: "A little taste of summer in Provence",
+        image: "https://images.unsplash.com/photo-1595295333158-4742f28fbd85?auto=format&fit=crop&w=800&q=80",
+        tag: "Seasonal Entrée",
+        dietary: "Vegetarian",
+        terroir: "AOP Provence"
+      },
+      {
+        id: 12,
+        name: "Tartare de saumon",
+        price: "₹490",
+        priceEuro: "€21",
+        desc: "Hand-cut Atlantic salmon, English cucumber ribbons, citrus emulsion, pink peppercorns, fresh dill.",
+        italicNote: "Fresh, vibrant & delicately seasoned",
+        image: "https://images.unsplash.com/photo-1534482421-64566f976cfa?auto=format&fit=crop&w=800&q=80",
+        tag: "Chef's Cut",
+        dietary: "Gluten-Free",
+        terroir: "Atlantic Wild"
+      },
+      {
+        id: 9,
+        name: "La salade de saison",
+        price: "₹380",
+        priceEuro: "€16",
+        desc: "Morning market greens, shaved watermelon radishes, pickled shallots, toasted walnuts, Dijon vinaigrette.",
+        italicNote: "Harvested at dawn from local gardens",
+        image: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80",
+        tag: "Garden Fresh",
+        dietary: "Vegan / GF",
+        terroir: "Local Farm"
+      }
+    ],
+    plats: [
+      {
+        id: 1,
+        name: "Canard confit aux cerises",
+        price: "₹580",
+        priceEuro: "€26",
+        desc: "Slow-roasted duck leg confit, spiced Griotte cherry reduction, silk potato mousseline, thyme jus.",
+        italicNote: "A timeless hearth classic from the Périgord",
+        image: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80",
+        tag: "Signature Plat",
+        dietary: "Gluten-Free",
+        terroir: "Périgord Heritage"
+      },
+      {
+        id: 8,
+        name: "Filet de bar rôti",
+        price: "₹620",
+        priceEuro: "€28",
+        desc: "Crisp-skin wild sea bass, braised baby fennel, saffron bouillabaisse reduction, samphire greens.",
+        italicNote: "Wild catch brought from the Brittany coast",
+        image: "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=800&q=80",
+        tag: "Wild Catch",
+        dietary: "Pescetarian",
+        terroir: "Brittany Coast"
+      },
+      {
+        id: 3,
+        name: "Tagliatelle aux truffes",
+        price: "₹540",
+        priceEuro: "€24",
+        desc: "Hand-rolled golden egg ribbons, shaved black truffles, 36-month aged Parmigiano Reggiano, butter emulsion.",
+        italicNote: "Earthy, velvety comfort from the pasta board",
+        image: "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80",
+        tag: "Handmade Pasta",
+        dietary: "Vegetarian",
+        terroir: "Alba Truffle"
+      }
+    ],
+    desserts: [
+      {
+        id: 6,
+        name: "Tarte Tatin caramélisée",
+        price: "₹340",
+        priceEuro: "€14",
+        desc: "Slow-caramelized Braeburn apples, flaky butter puff pastry, quenelle of Normandy Isigny crème fraîche.",
+        italicNote: "Baked fresh throughout the afternoon",
+        image: "https://images.unsplash.com/photo-1587314168485-3236d6710814?auto=format&fit=crop&w=800&q=80",
+        tag: "French Classic",
+        dietary: "Vegetarian",
+        terroir: "Normandy Butter"
+      },
+      {
+        id: 14,
+        name: "Mousse au chocolat noir",
+        price: "₹290",
+        priceEuro: "€12",
+        desc: "72% Valrhona single-origin dark chocolate, cold-pressed olive oil drizzle, flaky Maldon sea salt.",
+        italicNote: "Pure Parisian indulgence with deep cacao",
+        image: "https://images.unsplash.com/photo-1579372786545-d24232daf58c?auto=format&fit=crop&w=800&q=80",
+        tag: "Pure Valrhona",
+        dietary: "Vegetarian",
+        terroir: "Grand Cru 72%"
+      },
+      {
+        id: 10,
+        name: "Profiteroles artisanales",
+        price: "₹360",
+        priceEuro: "€15",
+        desc: "Crisp choux buns, roasted Piedmont hazelnut gelato, warm pour of bitter Guanaja chocolate ganache.",
+        italicNote: "A theatrical classic served warm",
+        image: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80",
+        tag: "Pâtisserie",
+        dietary: "Vegetarian",
+        terroir: "Piedmont Nut"
+      }
+    ]
+  };
+
+  const currentDishList = seasonalMenu[activeMenuCategory] || seasonalMenu.entrees;
+
+  const scrollToSection = (id) => {
+    setActiveNav(id);
+    const element = document.getElementById(id);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#1F3D2B] text-[#E8DCC4] selection:bg-[#E8DCC4] selection:text-[#1F3D2B] relative overflow-hidden font-sans">
       
+      {/* Top Banner (From Video Header) */}
+      <div className="bg-[#183223] border-b border-[#E8DCC4]/10 py-1.5 px-4 text-center text-[11px] sm:text-xs tracking-[0.15em] text-[#E8DCC4]/80 font-medium">
+        <span>A little French soul. A place to belong.</span>
+      </div>
+
       {/* =========================================================================
           BACKGROUND TEXTURE: Organic Botanical Stippling / Dot Matrix Scatter
          ========================================================================= */}
       <div 
-        className="absolute inset-0 pointer-events-none opacity-[0.09] z-0"
+        className="absolute inset-0 pointer-events-none opacity-[0.08] z-0"
         style={{
           backgroundImage: `radial-gradient(#E8DCC4 1px, transparent 1px), radial-gradient(#E8DCC4 1.5px, transparent 1.5px)`,
           backgroundSize: '28px 28px, 56px 56px',
@@ -116,19 +186,18 @@ export default function LandingPage({
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[550px] bg-gradient-to-b from-[#254B35]/40 via-[#1F3D2B]/10 to-transparent rounded-full blur-3xl pointer-events-none" />
 
       {/* =========================================================================
-          FLOATING PILL NAVBAR (Matches reference design with luxury culinary touch)
+          FLOATING PILL NAVBAR
          ========================================================================= */}
       <header className="sticky top-0 z-50 pt-3 sm:pt-4 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           
-          {/* Brand Logo with Botanical / Sprout Culinary Emblem */}
+          {/* Brand Logo with Table Française tag */}
           <button 
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group select-none text-left"
           >
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#162B1E] border border-[#E8DCC4]/30 flex items-center justify-center text-[#E8DCC4] shadow-md group-hover:scale-105 transition-transform duration-300">
-              {/* Refined culinary sprout emblem */}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 text-[#E8DCC4]">
                 <path d="M7 20h10" />
                 <path d="M10 20c0-4.5 1.5-8 5-11" />
@@ -137,72 +206,72 @@ export default function LandingPage({
               </svg>
             </div>
             <div className="flex flex-col">
-              <span className="text-base sm:text-lg font-bold tracking-tight text-[#E8DCC4]">
-                Maison Aurelia
+              <span className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[#E8DCC4]">
+                maison aurelia.
               </span>
               <span className="text-[9px] uppercase tracking-[0.2em] font-semibold text-[#E8DCC4]/60 hidden sm:block">
-                Hearth Gastronomy & Suites
+                Table Française · Est. 2016
               </span>
             </div>
           </button>
 
-          {/* Centered Floating Glass Pill Menu (Exact match to reference pill layout) */}
+          {/* Centered Floating Glass Pill Menu */}
           <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1 bg-[#162D1F]/80 backdrop-blur-md border border-[#E8DCC4]/20 rounded-full px-2 py-1.5 shadow-xl text-xs font-medium text-[#E8DCC4]/80">
-            <a 
-              href="#home" 
-              onClick={() => setActiveNav('home')}
-              className={`px-4 py-1.5 rounded-full transition-all ${
+            <button 
+              type="button"
+              onClick={() => scrollToSection('home')}
+              className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
                 activeNav === 'home' 
-                  ? 'bg-[#E8DCC4]/20 text-[#E8DCC4] font-semibold shadow-xs' 
+                  ? 'bg-[#E8DCC4]/20 text-[#E8DCC4] font-semibold' 
                   : 'hover:text-[#E8DCC4] hover:bg-[#E8DCC4]/10'
               }`}
             >
               Home
-            </a>
-            <a 
-              href="#gastronomy" 
-              onClick={() => setActiveNav('gastronomy')}
-              className={`px-4 py-1.5 rounded-full transition-all ${
-                activeNav === 'gastronomy' 
+            </button>
+            <button 
+              type="button"
+              onClick={() => scrollToSection('story')}
+              className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
+                activeNav === 'story' 
                   ? 'bg-[#E8DCC4]/20 text-[#E8DCC4] font-semibold' 
                   : 'hover:text-[#E8DCC4] hover:bg-[#E8DCC4]/10'
               }`}
             >
-              Gastronomy
-            </a>
-            <a 
-              href="#chef-selection" 
-              onClick={() => setActiveNav('chef-selection')}
-              className={`px-4 py-1.5 rounded-full transition-all ${
-                activeNav === 'chef-selection' 
+              Our story
+            </button>
+            <button 
+              type="button"
+              onClick={() => scrollToSection('menu')}
+              className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
+                activeNav === 'menu' 
                   ? 'bg-[#E8DCC4]/20 text-[#E8DCC4] font-semibold' 
                   : 'hover:text-[#E8DCC4] hover:bg-[#E8DCC4]/10'
               }`}
             >
-              Chef's Showcase
-            </a>
-            <a 
-              href="#hospitality" 
-              onClick={() => setActiveNav('hospitality')}
-              className={`px-4 py-1.5 rounded-full transition-all ${
-                activeNav === 'hospitality' 
+              The menu
+            </button>
+            <button 
+              type="button"
+              onClick={() => scrollToSection('maison')}
+              className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
+                activeNav === 'maison' 
                   ? 'bg-[#E8DCC4]/20 text-[#E8DCC4] font-semibold' 
                   : 'hover:text-[#E8DCC4] hover:bg-[#E8DCC4]/10'
               }`}
             >
-              Suites & Cellar
-            </a>
-            <a 
-              href="#reviews" 
-              onClick={() => setActiveNav('reviews')}
-              className={`px-4 py-1.5 rounded-full transition-all ${
-                activeNav === 'reviews' 
+              The maison
+            </button>
+            <button 
+              type="button"
+              onClick={() => scrollToSection('visit')}
+              className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
+                activeNav === 'visit' 
                   ? 'bg-[#E8DCC4]/20 text-[#E8DCC4] font-semibold' 
                   : 'hover:text-[#E8DCC4] hover:bg-[#E8DCC4]/10'
               }`}
             >
-              Reviews
-            </a>
+              Visit us
+            </button>
           </nav>
 
           {/* Right Action Buttons */}
@@ -212,27 +281,46 @@ export default function LandingPage({
                 type="button"
                 onClick={onOpenAdmin}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[#E8DCC4]/80 hover:text-[#E8DCC4] bg-[#162D1F]/70 hover:bg-[#162D1F] border border-[#E8DCC4]/20 transition cursor-pointer"
-                title="Staff & Kitchen Management (Manager: 1419, Chef: 8092)"
+                title="Staff Management (Manager: 1419, Chef: 8092)"
               >
                 <span>🔒 Staff</span>
+              </button>
+            )}
+
+            {onOpenOrders && orders && orders.length > 0 && (
+              <button
+                type="button"
+                onClick={onOpenOrders}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#E8DCC4] bg-[#162D1F]/90 hover:bg-[#162D1F] border border-[#E8DCC4]/30 transition cursor-pointer"
+                title="Track Active Dining Orders"
+              >
+                <Clock size={12} className="text-[#E8DCC4]" />
+                <span>Orders ({orders.length})</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={onOpenReservation}
-              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium border border-[#E8DCC4]/30 text-[#E8DCC4] hover:bg-[#E8DCC4]/15 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full border border-[#E8DCC4]/40 text-[#E8DCC4] hover:bg-[#E8DCC4] hover:text-[#1F3D2B] font-semibold text-xs transition-all duration-300 cursor-pointer"
             >
-              <span>Join the club</span>
+              <span>Reserve table</span>
+              <ArrowUpRight size={13} aria-hidden="true" />
             </button>
 
             <button
               type="button"
-              onClick={() => onEnterApp('dashboard')}
-              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-xs sm:text-sm tracking-wide shadow-md hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              onClick={onOpenCart || (() => scrollToSection('menu'))}
+              className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-xs tracking-wide shadow-md hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer relative"
+              aria-label={`Open Dining Bag with ${cartCount} items`}
             >
-              <span>Order Food</span>
-              <ArrowRight size={13} aria-hidden="true" />
+              <ShoppingBag size={14} className="text-[#1F3D2B]" />
+              <span>Dining Bag</span>
+              {cartCount > 0 && (
+                <span className="w-5 h-5 rounded-full bg-[#1F3D2B] text-[#E8DCC4] text-[10px] font-mono font-bold flex items-center justify-center ml-0.5 shadow-sm">
+                  {cartCount}
+                </span>
+              )}
             </button>
           </div>
 
@@ -240,28 +328,41 @@ export default function LandingPage({
       </header>
 
       <main className="relative z-10">
+        
         {/* =========================================================================
-            HERO SECTION: Iconic Centered Typography & Ethereal Mist Horizon
+            FIRST PAGE: HERO SECTION (Kept as user liked)
            ========================================================================= */}
-        <section id="home" className="relative pt-16 sm:pt-24 lg:pt-28 pb-32 sm:pb-40 px-4 sm:px-6 lg:px-8 text-center max-w-6xl mx-auto">
+        <section id="home" className="relative pt-16 sm:pt-24 lg:pt-28 pb-28 sm:pb-36 px-4 sm:px-6 lg:px-8 text-center max-w-6xl mx-auto">
           
-          {/* Sub-header Micro-Arrow Row (Exact match to reference style) */}
+          {/* Micro-Arrow Row */}
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-8 text-xs sm:text-sm font-medium text-[#E8DCC4]/85 mb-8 sm:mb-10 animate-fade-in">
-            <a href="#gastronomy" className="hover:text-[#E8DCC4] hover:underline underline-offset-4 flex items-center gap-1.5 transition">
+            <button 
+              type="button"
+              onClick={() => scrollToSection('story')}
+              className="hover:text-[#E8DCC4] hover:underline underline-offset-4 flex items-center gap-1.5 transition cursor-pointer"
+            >
               <span>&rarr;</span>
-              <span>Monthly culinary drops</span>
-            </a>
-            <a href="#chef-selection" className="hover:text-[#E8DCC4] hover:underline underline-offset-4 flex items-center gap-1.5 transition">
+              <span>Our story</span>
+            </button>
+            <button 
+              type="button"
+              onClick={() => scrollToSection('menu')}
+              className="hover:text-[#E8DCC4] hover:underline underline-offset-4 flex items-center gap-1.5 transition cursor-pointer"
+            >
               <span>&rarr;</span>
-              <span>Wood-fired hearth</span>
-            </a>
-            <a href="#hospitality" className="hover:text-[#E8DCC4] hover:underline underline-offset-4 flex items-center gap-1.5 transition">
+              <span>Seasonal menu</span>
+            </button>
+            <button 
+              type="button"
+              onClick={() => scrollToSection('visit')}
+              className="hover:text-[#E8DCC4] hover:underline underline-offset-4 flex items-center gap-1.5 transition cursor-pointer"
+            >
               <span>&rarr;</span>
-              <span>Cellar reserves</span>
-            </a>
+              <span>Opening hours</span>
+            </button>
           </div>
 
-          {/* Master Centered Headline (Exact phrasing & visual cadence of reference) */}
+          {/* Master Centered Headline */}
           <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-[80px] font-bold text-[#E8DCC4] tracking-[-0.035em] leading-[1.05] max-w-4xl mx-auto">
             Taste something slow,<br className="hidden sm:inline" /> one course at a time.
           </h1>
@@ -274,17 +375,14 @@ export default function LandingPage({
 
           {/* Two Centered Action Pill Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mb-12 sm:mb-16">
-            
-            {/* Primary Button: Solid Sand Beige with Forest Green text */}
             <button
               type="button"
-              onClick={() => onEnterApp('dashboard')}
+              onClick={() => scrollToSection('menu')}
               className="px-8 sm:px-9 py-3.5 sm:py-4 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-sm tracking-wide shadow-xl hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer"
             >
-              Start my order
+              Explore Our Menu
             </button>
 
-            {/* Secondary Button: Frosted Forest Green with subtle border */}
             <button
               type="button"
               onClick={onOpenReservation}
@@ -292,10 +390,9 @@ export default function LandingPage({
             >
               Reserve a table
             </button>
-
           </div>
 
-          {/* Something Extra (Originality & Avoid Copyright): Live Hearth Status Pill */}
+          {/* Live Status Pill */}
           <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#162D1F]/70 border border-[#E8DCC4]/20 backdrop-blur-md text-xs text-[#E8DCC4]/90 shadow-lg">
             <span className="w-2 h-2 rounded-full bg-[#E8DCC4] animate-ping" />
             <span className="font-semibold">Live Hearth Status:</span>
@@ -305,111 +402,417 @@ export default function LandingPage({
         </section>
 
         {/* =========================================================================
-            ATMOSPHERIC MIST & SAND BEIGE HORIZON TRANSITION
-            This gradient softly diffuses the forest green down into warm Sand Beige #E8DCC4
+            TRANSITION GRADIENT: Softly diffuses Forest Green into Sand Beige
            ========================================================================= */}
-        <div className="relative w-full">
-          {/* Fog Gradient Canvas */}
-          <div 
-            className="w-full h-44 sm:h-64 pointer-events-none"
-            style={{
-              background: `linear-gradient(180deg, #1F3D2B 0%, rgba(31, 61, 43, 0.95) 20%, rgba(232, 220, 196, 0.4) 65%, #E8DCC4 100%)`
-            }}
-          />
+        <div 
+          className="w-full h-24 sm:h-36 pointer-events-none"
+          style={{
+            background: `linear-gradient(180deg, #1F3D2B 0%, rgba(31, 61, 43, 0.95) 20%, rgba(232, 220, 196, 0.5) 70%, #E8DCC4 100%)`
+          }}
+        />
 
-          {/* Floating Artisan Dish Carousel Emerging from the Fog */}
-          <div className="bg-[#E8DCC4] text-[#1F3D2B] px-4 sm:px-6 lg:px-8 pb-20 pt-2 relative">
-            <div className="max-w-7xl mx-auto -mt-24 sm:-mt-32 relative z-20">
+        {/* =========================================================================
+            SECTION 1 (FROM VIDEO): "GATHER. SAVOUR. STAY A LITTLE."
+            "Good food. Beautiful moments."
+           ========================================================================= */}
+        <section id="story" className="bg-[#E8DCC4] text-[#1F3D2B] pt-8 pb-20 px-4 sm:px-6 lg:px-8 relative z-20">
+          <div className="max-w-7xl mx-auto space-y-12 sm:space-y-16">
+            
+            {/* Top Text Grid with Olive Twig Illustration */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               
-              <div className="flex items-center justify-between mb-6 px-2">
-                <div>
-                  <span className="text-xs uppercase tracking-[0.25em] font-bold text-[#1F3D2B]/70 block">
-                    The Monthly Culinary Drop
-                  </span>
-                  <h2 className="text-2xl sm:text-4xl font-bold text-[#1F3D2B] tracking-tight">
-                    Seasonal Hearth Signatures
-                  </h2>
+              <div className="lg:col-span-7 space-y-4">
+                <span className="text-[11px] sm:text-xs uppercase tracking-[0.25em] font-semibold text-[#1F3D2B]/75 flex items-center gap-2">
+                  <span className="w-6 h-px bg-[#1F3D2B]/40 inline-block" />
+                  <span>Gather. Savour. Stay a little.</span>
+                </span>
+                
+                <h2 className="font-serif text-5xl sm:text-6xl md:text-7xl lg:text-[76px] text-[#1F3D2B] leading-[1.05] tracking-tight">
+                  Good food.<br />
+                  Beautiful<br />
+                  <span className="italic font-normal">moments.</span>
+                </h2>
+              </div>
+
+              <div className="lg:col-span-5 flex flex-col justify-between h-full pt-2 sm:pt-6 space-y-6">
+                {/* Botanical Olive Twig SVG */}
+                <div className="self-end hidden lg:block opacity-65">
+                  <svg viewBox="0 0 100 120" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-20 h-24 text-[#1F3D2B]">
+                    <path d="M50 110 C50 70, 75 40, 70 10" />
+                    <path d="M53 85 C65 80, 75 88, 70 95 C62 98, 55 92, 53 85 Z" fill="#1F3D2B" fillOpacity="0.08" />
+                    <path d="M48 65 C35 60, 25 68, 30 75 C38 78, 45 72, 48 65 Z" fill="#1F3D2B" fillOpacity="0.08" />
+                    <path d="M58 45 C70 40, 80 48, 75 55 C67 58, 60 52, 58 45 Z" fill="#1F3D2B" fillOpacity="0.08" />
+                    <path d="M64 28 C52 20, 45 28, 50 35 C58 38, 64 33, 64 28 Z" fill="#1F3D2B" fillOpacity="0.08" />
+                    <path d="M70 10 C80 5, 88 12, 82 20 C75 22, 69 16, 70 10 Z" fill="#1F3D2B" fillOpacity="0.08" />
+                  </svg>
                 </div>
+
+                <div className="space-y-4">
+                  <p className="text-sm sm:text-base text-[#1F3D2B]/85 leading-relaxed font-normal">
+                    Seasonal French cooking, heartfelt hospitality, and the simple pleasure of being together. Welcome to Maison Aurelia.
+                  </p>
+                  
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('menu')}
+                      className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1F3D2B] border-b border-[#1F3D2B] pb-0.5 hover:opacity-75 transition cursor-pointer"
+                    >
+                      <span>Discover our menu</span>
+                      <ArrowUpRight size={14} />
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+
+            {/* Panoramic Parisian Bistro Dining Room Image */}
+            <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-[#1F3D2B]/15 shadow-2xl aspect-[16/10] sm:aspect-[16/9] group bg-[#1F3D2B]/5">
+              <img
+                src="https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=1800&q=85"
+                alt="Classic Parisian Dining Room with warm lamps and linen tables"
+                className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-102"
+                loading="eager"
+              />
+
+              {/* Bottom-left overlay text */}
+              <div className="absolute bottom-6 left-6 sm:bottom-10 sm:left-10 z-20">
+                <p className="font-serif italic text-2xl sm:text-4xl text-white drop-shadow-lg font-light tracking-wide">
+                  Your table is waiting.
+                </p>
+              </div>
+
+              {/* Floating Circular Stamp Badge: "COME ON IN ↗ RÉSERVEZ" */}
+              <button
+                type="button"
+                onClick={onOpenReservation}
+                className="absolute bottom-6 right-6 sm:bottom-10 sm:right-10 w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-[#E8DCC4] text-[#1F3D2B] p-3 shadow-2xl flex flex-col items-center justify-center text-center cursor-pointer border border-[#1F3D2B]/20 hover:scale-108 hover:bg-[#F5EFE3] transition-all duration-300 group select-none z-20"
+                title="Click to reserve your table"
+              >
+                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.2em] text-[#1F3D2B]/85 mb-0.5">
+                  Come on in
+                </span>
+                <ArrowUpRight size={18} className="text-[#1F3D2B] group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+                <span className="font-serif italic text-xs sm:text-sm font-semibold text-[#1F3D2B] mt-0.5">
+                  Réservez
+                </span>
+              </button>
+            </div>
+
+            {/* Three-Column Editorial Banner */}
+            <div className="grid grid-cols-1 md:grid-cols-3 border-y border-[#1F3D2B]/20 py-6 text-[11px] sm:text-xs font-bold tracking-[0.18em] text-[#1F3D2B]/80 uppercase">
+              <div className="py-2.5 sm:py-0 text-center md:text-left md:border-r border-[#1F3D2B]/20 md:pr-6">
+                Parisian soul. Local heart.
+              </div>
+              <div className="py-2.5 sm:py-0 text-center md:border-r border-[#1F3D2B]/20 md:px-6">
+                Made with the seasons, served with love
+              </div>
+              <div className="py-2.5 sm:py-0 text-center md:text-right flex items-center justify-center md:justify-end gap-1.5 md:pl-6">
+                <span>A taste of the maison</span>
+                <ArrowDown size={13} className="text-[#1F3D2B]" />
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION 2 (FROM VIDEO): "FRESH FROM OUR KITCHEN"
+            "The season, on a plate." with Category Tabs (Les entrées, Les plats, Les desserts)
+           ========================================================================= */}
+        <section id="menu" className="bg-[#E8DCC4] text-[#1F3D2B] py-20 sm:py-24 px-4 sm:px-6 lg:px-8 relative z-20">
+          <div className="max-w-7xl mx-auto space-y-10">
+            
+            {/* Header Row */}
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-2 border-b border-[#1F3D2B]/15">
+              <div className="space-y-2">
+                <span className="text-[11px] sm:text-xs uppercase tracking-[0.25em] font-bold text-[#1F3D2B]/75 block">
+                  La Carte Saisonnière · Marché du Jour
+                </span>
+                <h2 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-[#1F3D2B] tracking-tight">
+                  The season, on a plate.
+                </h2>
+              </div>
+
+              <div className="max-w-md text-sm text-[#1F3D2B]/85 leading-relaxed space-y-1 md:text-right">
+                <p>A few of our favourites. Thoughtfully sourced, lovingly prepared, always in season.</p>
+                <p className="font-serif italic text-base text-[#1F3D2B] font-semibold">Bon appétit.</p>
+              </div>
+            </div>
+
+            {/* Category Tabs: Tactile Capsule Pill Bar with Item Counts */}
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <div 
+                role="tablist"
+                aria-label="Seasonal Menu Categories"
+                className="inline-flex items-center p-1.5 rounded-full bg-[#DFD2B7] border border-[#1F3D2B]/20 shadow-inner"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeMenuCategory === 'entrees'}
+                  onClick={() => setActiveMenuCategory('entrees')}
+                  className={`flex items-center gap-2 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold tracking-wide transition-all duration-300 cursor-pointer ${
+                    activeMenuCategory === 'entrees'
+                      ? 'bg-[#1F3D2B] text-[#E8DCC4] shadow-md font-bold'
+                      : 'text-[#1F3D2B]/75 hover:text-[#1F3D2B]'
+                  }`}
+                >
+                  <span>Les entrées</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                    activeMenuCategory === 'entrees' ? 'bg-[#E8DCC4]/20 text-[#E8DCC4]' : 'bg-[#1F3D2B]/10 text-[#1F3D2B]'
+                  }`}>3</span>
+                </button>
 
                 <button
                   type="button"
-                  onClick={() => onEnterApp('menu')}
-                  className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-[#1F3D2B] hover:underline underline-offset-4"
+                  role="tab"
+                  aria-selected={activeMenuCategory === 'plats'}
+                  onClick={() => setActiveMenuCategory('plats')}
+                  className={`flex items-center gap-2 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold tracking-wide transition-all duration-300 cursor-pointer ${
+                    activeMenuCategory === 'plats'
+                      ? 'bg-[#1F3D2B] text-[#E8DCC4] shadow-md font-bold'
+                      : 'text-[#1F3D2B]/75 hover:text-[#1F3D2B]'
+                  }`}
                 >
-                  <span>View All 15 Dishes</span>
-                  <ArrowRight size={13} />
+                  <span>Les plats</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                    activeMenuCategory === 'plats' ? 'bg-[#E8DCC4]/20 text-[#E8DCC4]' : 'bg-[#1F3D2B]/10 text-[#1F3D2B]'
+                  }`}>3</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeMenuCategory === 'desserts'}
+                  onClick={() => setActiveMenuCategory('desserts')}
+                  className={`flex items-center gap-2 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold tracking-wide transition-all duration-300 cursor-pointer ${
+                    activeMenuCategory === 'desserts'
+                      ? 'bg-[#1F3D2B] text-[#E8DCC4] shadow-md font-bold'
+                      : 'text-[#1F3D2B]/75 hover:text-[#1F3D2B]'
+                  }`}
+                >
+                  <span>Les desserts</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                    activeMenuCategory === 'desserts' ? 'bg-[#E8DCC4]/20 text-[#E8DCC4]' : 'bg-[#1F3D2B]/10 text-[#1F3D2B]'
+                  }`}>3</span>
                 </button>
               </div>
 
-              {/* 4 Cards Grid in Sand Beige Context */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-                {luxurySignatures.map((dish) => (
-                  <div 
-                    key={dish.id}
-                    className="bg-[#F5EFE3] rounded-3xl p-4 border border-[#1F3D2B]/10 hover:border-[#1F3D2B]/30 shadow-md hover:shadow-xl transition-all duration-300 group flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="relative aspect-[4/3] rounded-2xl overflow-hidden mb-3.5 bg-[#1F3D2B]/10">
-                        <img 
-                          src={dish.image} 
-                          alt={dish.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                        />
-                        <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#1F3D2B] text-[#E8DCC4] shadow-sm">
+              {/* Provenance note on the right */}
+              <div className="hidden lg:flex items-center gap-2 text-xs font-serif italic text-[#1F3D2B]/70">
+                <span>Marché de Rungis & Producteurs Indépendants</span>
+              </div>
+            </div>
+
+            {/* 3-Column Seasonal Dishes Grid: Editorial Bistro Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
+              {currentDishList.map((dish) => (
+                <article 
+                  key={dish.id} 
+                  className="group flex flex-col justify-between rounded-2xl bg-[#F4EDE0] border border-[#1F3D2B]/15 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-500 hover:-translate-y-1 p-4 sm:p-5"
+                >
+                  <div className="space-y-4">
+                    
+                    {/* Dish Photography with Guaranteed Fallback & Provenance */}
+                    <div className="aspect-[4/3] rounded-xl overflow-hidden bg-[#1F3D2B]/10 relative shadow-inner">
+                      <img 
+                        src={dish.image} 
+                        alt={dish.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" 
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => {
+                          e.currentTarget.src = 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80';
+                        }}
+                      />
+                      
+                      {/* Top Badges */}
+                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#E8DCC4] text-[#1F3D2B] shadow-md">
                           {dish.tag}
                         </span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs font-semibold text-[#1F3D2B]/70 mb-1">
-                        <span>{dish.category}</span>
-                        <span className="flex items-center gap-1 text-[#1F3D2B]">
-                          <Star size={11} className="fill-[#1F3D2B]" />
-                          <span>{dish.rating}</span>
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#1F3D2B]/85 text-[#E8DCC4] backdrop-blur-sm shadow-md">
+                          {dish.terroir}
                         </span>
                       </div>
 
-                      <h3 className="text-base font-bold text-[#1F3D2B] leading-snug mb-1.5">
-                        {dish.name}
-                      </h3>
-                      <p className="text-xs text-[#1F3D2B]/75 line-clamp-2 leading-relaxed">
-                        {dish.tagline}
-                      </p>
+                      {/* Bottom Dietary Pill */}
+                      <div className="absolute bottom-3 left-3 pointer-events-none">
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#F4EDE0]/90 text-[#1F3D2B] backdrop-blur-sm border border-[#1F3D2B]/15">
+                          {dish.dietary}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="pt-3.5 mt-3 border-t border-[#1F3D2B]/10 flex items-center justify-between">
-                      <span className="text-lg font-bold text-[#1F3D2B]">
-                        {dish.price}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const full = DISHES.find(d => d.id === dish.id);
-                          if (full) onQuickOrderDish(full);
-                          onEnterApp('menu');
-                        }}
-                        className="px-3.5 py-1.5 rounded-full bg-[#1F3D2B] hover:bg-[#2A543A] text-[#E8DCC4] font-semibold text-xs transition cursor-pointer flex items-center gap-1 shadow-sm active:scale-95"
-                      >
-                        <span>Order</span>
-                        <ArrowUpRight size={12} />
-                      </button>
+                    {/* Dish Title & Price */}
+                    <div className="space-y-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#1F3D2B] tracking-tight leading-snug">
+                          {dish.name}
+                        </h3>
+                      </div>
+                      
+                      {/* Price presentation */}
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-base font-bold text-[#1F3D2B]">
+                          {dish.price}
+                        </span>
+                        <span className="text-xs text-[#1F3D2B]/65 font-medium">
+                          ({dish.priceEuro})
+                        </span>
+                      </div>
                     </div>
+
+                    {/* Ingredients Description */}
+                    <p className="text-xs sm:text-sm text-[#1F3D2B]/80 leading-relaxed font-normal">
+                      {dish.desc}
+                    </p>
+
+                    {/* Poetic French Terroir Subtitle */}
+                    <p className="font-serif italic text-xs text-[#1F3D2B]/75 border-l-2 border-[#1F3D2B]/30 pl-2.5 py-0.5">
+                      "{dish.italicNote}"
+                    </p>
                   </div>
-                ))}
+
+                  {/* Interactive Quick Order Action */}
+                  <div className="pt-5 mt-4 border-t border-[#1F3D2B]/10 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOrderedDishId(dish.id);
+                        const full = DISHES.find(d => d.id === dish.id) || DISHES[0];
+                        if (onQuickOrderDish) onQuickOrderDish(full);
+                        setTimeout(() => {
+                          setOrderedDishId(null);
+                        }, 1800);
+                      }}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all duration-300 cursor-pointer ${
+                        orderedDishId === dish.id
+                          ? 'bg-[#1F3D2B] text-[#E8DCC4] shadow-md scale-95'
+                          : 'bg-[#1F3D2B]/10 hover:bg-[#1F3D2B] text-[#1F3D2B] hover:text-[#E8DCC4]'
+                      }`}
+                    >
+                      {orderedDishId === dish.id ? (
+                        <>
+                          <span className="w-3.5 h-3.5 flex items-center justify-center font-mono">✓</span>
+                          <span>Ajouté à la commande</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Add to dining order</span>
+                          <ArrowRight size={13} />
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('chef-selection')}
+                      className="text-[11px] font-semibold text-[#1F3D2B]/70 hover:text-[#1F3D2B] transition-colors cursor-pointer"
+                    >
+                      Voir le Studio &rarr;
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Quality & Terroir Charter Strip */}
+            <div className="pt-8 border-t border-[#1F3D2B]/15">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center sm:text-left">
+                <div className="p-3 rounded-xl bg-[#DFD2B7]/50 border border-[#1F3D2B]/10">
+                  <span className="block text-xs font-bold text-[#1F3D2B]">100% Farines Bio</span>
+                  <span className="text-[10px] text-[#1F3D2B]/70">Moulins traditionnels</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#DFD2B7]/50 border border-[#1F3D2B]/10">
+                  <span className="block text-xs font-bold text-[#1F3D2B]">Pêche Côtière Durable</span>
+                  <span className="text-[10px] text-[#1F3D2B]/70">Ligne & criée bretonne</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#DFD2B7]/50 border border-[#1F3D2B]/10">
+                  <span className="block text-xs font-bold text-[#1F3D2B]">Foyer & Bois de Chêne</span>
+                  <span className="text-[10px] text-[#1F3D2B]/70">Cuisson vive à 480°C</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#DFD2B7]/50 border border-[#1F3D2B]/10">
+                  <span className="block text-xs font-bold text-[#1F3D2B]">Zéro Additif de Synthèse</span>
+                  <span className="text-[10px] text-[#1F3D2B]/70">Arômes 100% naturels</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION 3 (FROM VIDEO): "STAY FOR A WHILE"
+            Arched Window with "Some places ask you to slow down. This is one of them."
+           ========================================================================= */}
+        <section id="maison" className="bg-[#E8DCC4] text-[#1F3D2B] py-20 sm:py-28 px-4 sm:px-6 lg:px-8 border-t border-[#1F3D2B]/15 relative z-20">
+          <div className="max-w-7xl mx-auto">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+              
+              {/* Left Column Narrative */}
+              <div className="lg:col-span-6 space-y-7">
+                <span className="text-[11px] sm:text-xs uppercase tracking-[0.25em] font-semibold text-[#1F3D2B]/70 block">
+                  Stay for a while
+                </span>
+
+                <h2 className="font-serif text-4xl sm:text-5xl lg:text-[56px] text-[#1F3D2B] leading-[1.12]">
+                  Some places ask you to slow down.<br />
+                  <span className="italic font-normal block mt-1">This is one of them.</span>
+                </h2>
+
+                <p className="text-[#1F3D2B]/85 text-sm sm:text-base leading-relaxed max-w-lg">
+                  Sunlight on the table. A favourite record playing. The gentle hum of a room full of life.
+                  From long lunches to candlelit evenings, there's always a little magic in the maison.
+                </p>
+
+                <div className="pt-3">
+                  <button
+                    type="button"
+                    onClick={onOpenReservation}
+                    className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[#1F3D2B] text-[#E8DCC4] font-bold text-xs uppercase tracking-[0.15em] shadow-lg hover:bg-[#2A543A] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <span>Find your moment</span>
+                    <ArrowUpRight size={14} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Right Column: Arched Window Image & Polaroid Tag */}
+              <div className="lg:col-span-6 relative flex flex-col items-center">
+                <div className="w-full max-w-md aspect-[3/4] rounded-t-[160px] sm:rounded-t-[220px] overflow-hidden border border-[#1F3D2B]/15 shadow-2xl relative bg-[#1F3D2B]/5">
+                  <img
+                    src="https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1200&q=80"
+                    alt="Sunlit Parisian dining alcove at Maison Aurelia"
+                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
+                    loading="lazy"
+                  />
+                </div>
+
+                {/* Tilted Card with French inscription */}
+                <div className="mt-4 sm:-mt-6 sm:self-end bg-[#FAF7F0] border border-[#1F3D2B]/15 px-6 py-3 rounded-xl shadow-lg rotate-[-2deg] hover:rotate-0 transition-transform select-none">
+                  <span className="font-serif italic text-sm text-[#1F3D2B]">
+                    Un petit coin de bonheur.
+                  </span>
+                </div>
               </div>
 
             </div>
           </div>
-        </div>
+        </section>
 
         {/* =========================================================================
-            SECTION: CHEF'S CULINARY SHOWCASE (Interactive 3D Tasting Spotlight)
+            SECTION: INTERACTIVE 3D CULINARY SHOWCASE (Preserving feature power)
            ========================================================================= */}
         <section id="chef-selection" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto space-y-3 mb-12">
             <span className="text-xs uppercase tracking-[0.25em] font-semibold text-[#E8DCC4]/70 block">
-              Culinary Centerpiece
+              Le Studio Gastronomique
             </span>
-            <h2 className="text-3xl sm:text-5xl font-bold text-[#E8DCC4]">
+            <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#E8DCC4]">
               Artisan Craftsmanship
             </h2>
             <p className="text-[#E8DCC4]/75 text-sm leading-relaxed">
@@ -424,214 +827,137 @@ export default function LandingPage({
         </section>
 
         {/* =========================================================================
-            4 DIMENSIONS OF EXCELLENCE (Themed in Forest Green & Sand Beige)
+            SECTION 4 (FROM VIDEO): "THERE'S A PLACE FOR YOU HERE"
+            "Let's make an evening of it." in Forest Green #1F3D2B
            ========================================================================= */}
-        <section id="gastronomy" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative border-t border-[#E8DCC4]/15">
-          
-          <div className="text-center max-w-2xl mx-auto space-y-3 mb-14">
-            <span className="text-xs uppercase tracking-[0.25em] font-semibold text-[#E8DCC4]/70 block">
-              The Philosophy of Grandeur
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-bold text-[#E8DCC4]">
-              Four Pillars of Excellence
-            </h2>
-            <p className="text-[#E8DCC4]/75 text-sm leading-relaxed">
-              Curated by international culinary masters and certified sommeliers for an unforgettable dining encounter.
-            </p>
-          </div>
+        <section id="visit" className="bg-[#1F3D2B] text-[#E8DCC4] py-20 sm:py-28 px-4 sm:px-6 lg:px-8 relative z-20 border-t border-[#E8DCC4]/15">
+          <div className="max-w-7xl mx-auto">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+              
+              {/* Left Column: Evening Call to Action */}
+              <div className="lg:col-span-6 space-y-8">
+                <span className="text-[11px] sm:text-xs uppercase tracking-[0.25em] font-semibold text-[#E8DCC4]/70 block">
+                  There's a place for you here
+                </span>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {[
-              { icon: ChefHat, title: "Hearth Gastronomy", desc: "Live charcoal tandoors, wood-fired hearths, and slow reduction broths developed over 24 continuous hours of culinary devotion." },
-              { icon: Wine, title: "Sommelier Cellar", desc: "Curated rare grand crus, vintage single malts, and bespoke mixology crafted with botanical aromatics and artisanal ice carving." },
-              { icon: Clock, title: "Timed Arrival Concierge", desc: "Kitchen coordination that aligns dish preparation with your exact arrival time. No cold takeaway, zero waiting." },
-              { icon: Building2, title: "Bespoke Suites", desc: "Presidential private dining pavilions, rooftop starlight lounges, and luxury residential suites with 24/7 private butler concierge." },
-            ].map((item, idx) => {
-              const Icon = item.icon;
-              return (
-                <div key={idx} className="bg-[#172D20]/80 p-7 rounded-3xl border border-[#E8DCC4]/20 hover:border-[#E8DCC4]/50 transition-all duration-300 group hover:-translate-y-1 shadow-lg">
-                  <div className="w-12 h-12 rounded-2xl bg-[#E8DCC4]/15 border border-[#E8DCC4]/30 text-[#E8DCC4] flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
-                    <Icon size={24} aria-hidden="true" />
-                  </div>
-                  <h3 className="text-lg font-bold text-[#E8DCC4] mb-2">
-                    {item.title}
+                <h2 className="font-serif text-5xl sm:text-6xl lg:text-[76px] text-[#E8DCC4] leading-[1.05] tracking-tight">
+                  Let's make an evening<br />
+                  <span className="italic font-normal">of it.</span>
+                </h2>
+
+                <div className="pt-2 flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={onOpenReservation}
+                    className="inline-flex items-center gap-2 px-8 py-3.5 rounded-sm border border-[#E8DCC4]/40 hover:border-[#E8DCC4] text-[#E8DCC4] hover:bg-[#E8DCC4] hover:text-[#1F3D2B] text-xs font-semibold tracking-wider transition-all duration-300 cursor-pointer"
+                  >
+                    <span>Reserve your table</span>
+                    <ArrowUpRight size={13} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onOpenCart || (() => scrollToSection('menu'))}
+                    className="inline-flex items-center gap-2 px-8 py-3.5 rounded-sm bg-[#E8DCC4] text-[#1F3D2B] hover:bg-[#F5EFE3] text-xs font-bold tracking-wider shadow-md transition-all duration-300 cursor-pointer"
+                  >
+                    <span>Dining Bag & Checkout</span>
+                    <ArrowRight size={13} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Right Column: Find the Maison & Opening Hours */}
+              <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-8 sm:gap-12 pt-4 lg:pt-8 text-xs text-[#E8DCC4]/80 leading-relaxed">
+                
+                {/* Find the Maison */}
+                <div className="space-y-4">
+                  <h3 className="text-xs uppercase tracking-[0.2em] font-bold text-[#E8DCC4]">
+                    Find the Maison
                   </h3>
-                  <p className="text-[#E8DCC4]/75 text-xs sm:text-sm leading-relaxed">
-                    {item.desc}
+                  <div className="space-y-1 text-sm text-[#E8DCC4]/85">
+                    <p>74 Royal Promenade, Luxury Hotel District</p>
+                    <p>24 Rue des Petits Champs, Paris</p>
+                  </div>
+                  <div className="space-y-1 text-sm text-[#E8DCC4]/85 pt-2">
+                    <p>bonjour@maisonaurelia.com</p>
+                    <p>+1 (800) 888-AURELIA</p>
+                    <p>+33 (0)1 42 60 18 24</p>
+                  </div>
+                  <p className="text-[10px] text-[#E8DCC4]/50 italic pt-2">
+                    * Illustrative contact details
                   </p>
                 </div>
-              );
-            })}
-          </div>
 
+                {/* Opening Hours */}
+                <div className="space-y-4">
+                  <h3 className="text-xs uppercase tracking-[0.2em] font-bold text-[#E8DCC4]">
+                    Opening Hours
+                  </h3>
+                  <div className="space-y-3 text-sm text-[#E8DCC4]/85">
+                    <div>
+                      <p className="font-semibold text-[#E8DCC4]">Tuesday – Saturday</p>
+                      <p className="text-xs text-[#E8DCC4]/70">12:00 – 14:30</p>
+                      <p className="text-xs text-[#E8DCC4]/70">19:00 – 22:30</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-[#E8DCC4]">Sunday</p>
+                      <p className="text-xs text-[#E8DCC4]/70">12:00 – 15:00</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-[#E8DCC4]">Monday</p>
+                      <p className="text-xs text-[#E8DCC4]/70 italic">A little rest</p>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          </div>
         </section>
 
         {/* =========================================================================
-            HOTEL & GRAND LIVING
+            SECTION 5 (FROM VIDEO): DUAL-TONE SAND BEIGE BOTTOM FOOTER BAR
+            "maison aurelia." · "À bientôt, at our table."
            ========================================================================= */}
-        <section id="hospitality" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-[#E8DCC4]/15">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            
-            <div className="lg:col-span-6 space-y-6">
-              <span className="text-xs uppercase tracking-[0.25em] font-semibold text-[#E8DCC4]/70 block">
-                Beyond Gastronomy
+        <footer className="bg-[#E8DCC4] text-[#1F3D2B] py-12 px-4 sm:px-6 lg:px-8 border-t border-[#1F3D2B]/10 relative z-20">
+          <div className="max-w-7xl mx-auto space-y-8">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-[#1F3D2B]/15 pb-6">
+              <span className="font-serif text-2xl font-bold tracking-tight text-[#1F3D2B]">
+                maison aurelia.
               </span>
-              <h2 className="text-3xl sm:text-5xl font-bold text-[#E8DCC4] leading-tight">
-                A Sanctuary for Dining, Suites & Celebrations
-              </h2>
-              <p className="text-[#E8DCC4]/80 text-sm leading-relaxed">
-                Designed for epicurean connoisseurs, Maison Aurelia unites Michelin-caliber dining with luxury boutique suites, rooftop cocktail terraces, and intimate starlight courtyards.
-              </p>
-
-              <div className="space-y-3 pt-2">
-                <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-[#172D20]/80 border border-[#E8DCC4]/20">
-                  <Crown size={20} className="text-[#E8DCC4] mt-0.5 flex-shrink-0" aria-hidden="true" />
-                  <div>
-                    <h3 className="font-bold text-sm text-[#E8DCC4]">Presidential Dining Pavilions</h3>
-                    <p className="text-xs text-[#E8DCC4]/75 mt-0.5">Custom table settings with floral installations, private sommeliers, and curated multi-course menus.</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-[#172D20]/80 border border-[#E8DCC4]/20">
-                  <Compass size={20} className="text-[#E8DCC4] mt-0.5 flex-shrink-0" aria-hidden="true" />
-                  <div>
-                    <h3 className="font-bold text-sm text-[#E8DCC4]">Rooftop Sunset Terraces</h3>
-                    <p className="text-xs text-[#E8DCC4]/75 mt-0.5">Craft cocktails, live acoustic jazz, and starlight panoramic views overlooking the royal boulevard.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={onOpenReservation}
-                  className="px-7 py-3.5 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-xs tracking-wide shadow-md hover:bg-[#F5EFE3] transition cursor-pointer"
-                >
-                  Inquire for Table & Suite Reservations
-                </button>
-              </div>
+              <span className="font-serif italic text-lg text-[#1F3D2B]/90">
+                À bientôt, at our table.
+              </span>
             </div>
 
-            <div className="lg:col-span-6 grid grid-cols-2 gap-4">
-              <div className="rounded-3xl overflow-hidden border border-[#E8DCC4]/20 shadow-xl aspect-[3/4]">
-                <img 
-                  src="https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=450&fm=webp&q=65" 
-                  alt="Luxury Dining Interior" 
-                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
-                />
-              </div>
-              <div className="space-y-4">
-                <div className="rounded-3xl overflow-hidden border border-[#E8DCC4]/20 shadow-xl aspect-square">
-                  <img 
-                    src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=400&fm=webp&q=65" 
-                    alt="Wine Cellar Table" 
-                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
-                  />
-                </div>
-                <div className="rounded-3xl overflow-hidden border border-[#E8DCC4]/20 shadow-xl aspect-square">
-                  <img 
-                    src="https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=400&fm=webp&q=65" 
-                    alt="Presidential Suite" 
-                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
-                  />
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        {/* =========================================================================
-            REVIEWS & CRITICAL ACCLAIM
-           ========================================================================= */}
-        <section id="reviews" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-[#E8DCC4]/15">
-          <div className="text-center max-w-2xl mx-auto space-y-3 mb-14">
-            <span className="text-xs uppercase tracking-[0.25em] font-semibold text-[#E8DCC4]/70 block">
-              Critical Acclaim
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-bold text-[#E8DCC4]">
-              Endorsed by Connoisseurs
-            </h2>
-            <p className="text-[#E8DCC4]/75 text-sm">
-              Read notes from international gastronomes, hotel critics, and our distinguished dining members.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {REVIEWS.map((rev) => (
-              <div 
-                key={rev.id}
-                className="p-6 rounded-3xl bg-[#172D20]/80 border border-[#E8DCC4]/20 shadow-lg flex flex-col justify-between space-y-4 hover:border-[#E8DCC4]/40 transition-colors"
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#1F3D2B]/75">
+              <p>© 2026 Maison Aurelia. A restaurant design concept.</p>
+              
+              <button 
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="hover:text-[#1F3D2B] font-semibold flex items-center gap-1 cursor-pointer transition"
               >
-                <div className="space-y-3">
-                  <div role="img" className="flex items-center gap-1 text-[#E8DCC4]" aria-label="5 out of 5 stars">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} size={13} className="fill-[#E8DCC4]" aria-hidden="true" />
-                    ))}
-                  </div>
-                  <p className="text-xs sm:text-sm text-[#E8DCC4]/85 leading-relaxed italic">
-                    "{rev.text}"
-                  </p>
-                </div>
+                <span>Back to the top</span>
+                <span>↑</span>
+              </button>
 
-                <div className="pt-3 border-t border-[#E8DCC4]/15 flex items-center gap-3">
-                  <img 
-                    src={rev.avatar} 
-                    alt={rev.author} 
-                    width={36}
-                    height={36}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-9 h-9 rounded-full object-cover border border-[#E8DCC4]/40"
-                  />
-                  <div>
-                    <h3 className="font-bold text-xs text-[#E8DCC4]">{rev.author}</h3>
-                    <span className="text-[10px] text-[#E8DCC4]/70 block">{rev.platform}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* =========================================================================
-            GRAND INVITATION CTA
-           ========================================================================= */}
-        <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center relative">
-          <div className="p-8 sm:p-14 rounded-3xl bg-gradient-to-b from-[#172D20] to-[#122319] border border-[#E8DCC4]/30 shadow-2xl relative overflow-hidden">
-            
-            <div className="relative z-10 space-y-6">
-              <span className="text-xs uppercase tracking-[0.3em] font-semibold text-[#E8DCC4]/80 block">
-                Experience Maison Aurelia
-              </span>
-              <h2 className="text-3xl sm:text-5xl font-bold text-[#E8DCC4] max-w-2xl mx-auto">
-                An Unhurried Evening of Taste & Elegance Awaits.
-              </h2>
-              <p className="text-[#E8DCC4]/80 text-xs sm:text-sm max-w-lg mx-auto leading-relaxed">
-                Explore our full dining menu, pre-order with exact arrival timing, or reserve a starlight courtyard table online in seconds.
-              </p>
-
-              <div className="pt-3 flex flex-wrap items-center justify-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => onEnterApp('dashboard')}
-                  className="px-8 py-3.5 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-sm tracking-wide shadow-lg hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer"
-                >
-                  <span>Enter The Dining Portal</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onOpenReservation}
-                  className="px-7 py-3.5 rounded-full bg-[#1F3D2B]/60 hover:bg-[#1F3D2B] text-[#E8DCC4] border border-[#E8DCC4]/30 text-sm font-semibold tracking-wide transition cursor-pointer"
-                >
-                  Reserve a Table Online
-                </button>
+              <div className="flex items-center gap-4">
+                {onOpenLegal && (
+                  <button 
+                    type="button" 
+                    onClick={() => onOpenLegal('privacy')} 
+                    className="hover:underline cursor-pointer"
+                  >
+                    Privacy Policy
+                  </button>
+                )}
+                <p className="italic">Made with care. Served with love.</p>
               </div>
             </div>
-
           </div>
-        </section>
+        </footer>
 
       </main>
 

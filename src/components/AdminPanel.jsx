@@ -52,7 +52,8 @@ import {
   clearCompletedReservationsFromBackend,
   fetchRestaurantConfig,
   saveRestaurantConfig,
-  fetchRestaurantAnalytics
+  fetchRestaurantAnalytics,
+  setAuthToken
 } from '../lib/api';
 import { useRestaurantConfig } from '../config/RestaurantConfigContext';
 import { DISHES } from '../data/dishes';
@@ -224,11 +225,17 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
     }
   }, [isAuthenticated, pendingActionIds]);
 
+  // Secure exit handler (clears session token from memory)
+  const handleExitAdmin = () => {
+    setAuthToken('');
+    if (onExitAdmin) onExitAdmin();
+  };
+
   // Handle ESC key to exit admin panel cleanly
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onExitAdmin();
+        handleExitAdmin();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -250,6 +257,9 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
 
       const data = await res.json();
       if (res.ok && data.success) {
+        if (data.token) {
+          setAuthToken(data.token);
+        }
         setIsAuthenticated(true);
         setStaffUser(data.user);
         setPinError('');
@@ -680,7 +690,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
         {/* Floating Top-Left Back Button */}
         <button
           type="button"
-          onClick={onExitAdmin}
+          onClick={handleExitAdmin}
           className="fixed top-5 left-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-forest-900/95 hover:bg-forest-800 text-cream-50 text-xs font-bold shadow-2xl border-2 border-rust-500/80 backdrop-blur-md transition-all cursor-pointer hover:scale-105 active:scale-95"
         >
           <ArrowLeft size={16} className="text-rust-400" />
@@ -732,7 +742,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
 
             <button
               type="button"
-              onClick={onExitAdmin}
+              onClick={handleExitAdmin}
               className="w-full py-3 rounded-xl border border-stone-700 bg-stone-800/80 hover:bg-stone-700 text-stone-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <ArrowLeft size={14} className="text-rust-400" />
@@ -744,7 +754,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             <span className="text-stone-500 text-[11px]">Default Passcode: <code className="text-rust-400 font-bold">1419</code></span>
             <button
               type="button"
-              onClick={onExitAdmin}
+              onClick={handleExitAdmin}
               className="text-rust-400 hover:text-rust-300 font-bold flex items-center gap-1 transition cursor-pointer underline underline-offset-2"
             >
               <span>Back to Website →</span>
@@ -803,7 +813,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
 
             <button
               type="button"
-              onClick={onExitAdmin}
+              onClick={handleExitAdmin}
               className="px-4 py-2 rounded-xl bg-forest-800 hover:bg-forest-700 active:scale-95 text-cream-100 text-xs font-bold flex items-center gap-2 transition border-2 border-rust-500/80 shadow-md cursor-pointer hover:border-rust-400"
             >
               <ArrowLeft size={15} className="text-rust-400" />
@@ -838,7 +848,10 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
             </button>
 
             <button
-              onClick={() => setIsAuthenticated(false)}
+              onClick={() => {
+                setAuthToken('');
+                setIsAuthenticated(false);
+              }}
               className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-400 hover:text-white text-xs transition border border-stone-700"
               title="Lock Admin Panel"
             >
@@ -2724,7 +2737,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
       {/* Floating Exit Button for quick return anytime */}
       <button
         type="button"
-        onClick={onExitAdmin}
+        onClick={handleExitAdmin}
         title="Exit Operations Panel to Customer Website"
         className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-forest-900/95 hover:bg-forest-800 text-cream-50 text-xs font-bold shadow-2xl border-2 border-rust-500 backdrop-blur-md transition-all cursor-pointer hover:scale-105 active:scale-95"
       >

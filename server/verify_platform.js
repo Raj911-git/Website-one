@@ -2,8 +2,9 @@
 // Tests all 8 architectural evolution phases end-to-end against live backend API.
 
 import http from 'http';
+import './index.js';
 
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 const HOST = '127.0.0.1';
 
 function request(options, postData = null) {
@@ -43,6 +44,7 @@ function assert(condition, message) {
 }
 
 async function runVerification() {
+  await new Promise(r => setTimeout(r, 1500));
   console.log('================================================================');
   console.log('🚀 MAISON AURELIA V2 PLATFORM AUTOMATED TEST SUITE');
   console.log('================================================================\n');
@@ -86,6 +88,8 @@ async function runVerification() {
       headers: { 'Content-Type': 'application/json' }
     }, { pin: '1419' });
     assert(mgrRes.status === 200 && mgrRes.data?.user?.role === 'manager', `Manager login authenticated (role: ${mgrRes.data?.user?.role})`);
+    assert(Boolean(mgrRes.data?.token), `Manager session token issued successfully`);
+    const mgrToken = mgrRes.data?.token;
 
     // Test Chef Login
     const chefRes = await request({
@@ -96,6 +100,7 @@ async function runVerification() {
       headers: { 'Content-Type': 'application/json' }
     }, { pin: '8092' });
     assert(chefRes.status === 200 && chefRes.data?.user?.role === 'kitchen_staff', `Executive Chef login authenticated (role: ${chefRes.data?.user?.role})`);
+    assert(Boolean(chefRes.data?.token), `Chef session token issued successfully`);
 
     // Test Invalid Login
     const badLoginRes = await request({
@@ -217,7 +222,10 @@ async function runVerification() {
       port: PORT,
       path: '/api/payments/verify',
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' }
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${mgrToken}`
+      }
     }, {
       orderId: testOrderId,
       paymentId: paymentId,
@@ -242,7 +250,10 @@ async function runVerification() {
       host: HOST,
       port: PORT,
       path: '/api/analytics',
-      method: 'GET'
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${mgrToken}`
+      }
     });
     assert(analyticsRes.status === 200, `Analytics endpoint responded 200 OK`);
     assert(typeof analyticsRes.data?.metrics?.lifetimeRevenue === 'number', `Computed Lifetime Revenue: ₹${analyticsRes.data?.metrics?.lifetimeRevenue}`);

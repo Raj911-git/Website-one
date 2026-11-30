@@ -3,6 +3,7 @@ import compression from 'compression';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
 
@@ -20,11 +21,33 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.supabase.co https://images.unsplash.com https://fonts.googleapis.com https://fonts.gstatic.com data: blob:;");
   next();
 });
 
-// Enable JSON body parsing and CORS
-app.use(cors());
+// Configure strictly vetted CORS origins
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:5000',
+  'http://127.0.0.1:5000',
+  'http://localhost:5005',
+  'http://127.0.0.1:5005',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000'
+];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Cross-Origin Request Blocked by Maison Aurelia Security Policy'), false);
+  },
+  credentials: true
+}));
+
 app.use(express.json());
 
 // =========================================================================
@@ -132,6 +155,76 @@ function getClientIp(req) {
 }
 
 // =========================================================================
+// CRYPTOGRAPHIC STAFF AUTHENTICATION & ROLE-BASED ACCESS CONTROL (RBAC)
+// =========================================================================
+const STAFF_AUTH_SECRET = process.env.STAFF_AUTH_SECRET || 'maison-aurelia-production-crypto-key-92817482910471928371928472910481';
+
+function createStaffToken(user) {
+  const payload = {
+    id: user.id || 'staff-' + user.username,
+    username: user.username,
+    role: user.role,
+    fullName: user.fullName || user.username,
+    restaurantId: user.restaurantId || DEFAULT_RESTAURANT_ID,
+    exp: Date.now() + 12 * 60 * 60 * 1000 // 12-hour session
+  };
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto.createHmac('sha256', STAFF_AUTH_SECRET).update(body).digest('base64url');
+  return `${body}.${signature}`;
+}
+
+function verifyStaffToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [body, signature] = parts;
+  const expectedSignature = crypto.createHmac('sha256', STAFF_AUTH_SECRET).update(body).digest('base64url');
+  
+  if (signature.length !== expectedSignature.length) return null;
+  const match = crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
+  if (!match) return null;
+
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!payload.exp || Date.now() > payload.exp) return null;
+    return payload;
+  } catch (e) {
+    return null;
+  }
+}
+
+function requireStaffAuth(req, res, next) {
+  const authHeader = req.headers.authorization || req.headers['x-staff-token'];
+  let token = null;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.substring(7).trim();
+  } else if (typeof authHeader === 'string') {
+    token = authHeader.trim();
+  }
+
+  const staff = verifyStaffToken(token);
+  if (!staff) {
+    return res.status(401).json({ error: 'Unauthorized: Valid staff session token required' });
+  }
+
+  req.staffUser = staff;
+  next();
+}
+
+function requireStaffRole(allowedRoles = []) {
+  return (req, res, next) => {
+    requireStaffAuth(req, res, () => {
+      const userRole = req.staffUser?.role;
+      const isAllowed = allowedRoles.includes(userRole) || userRole === 'manager' || userRole === 'admin';
+      if (!isAllowed) {
+        return res.status(403).json({ error: 'Forbidden: Insufficient privileges for this role' });
+      }
+      next();
+    });
+  };
+}
+
+// =========================================================================
 // 1. HEALTH & STATUS ENDPOINT
 // =========================================================================
 app.get('/api/health', (req, res) => {
@@ -220,7 +313,7 @@ app.get('/api/restaurant/config', async (req, res) => {
 });
 
 // Update Restaurant Tenant Configuration (Manager Admin Settings)
-app.post('/api/restaurant/config', async (req, res) => {
+app.post('/api/restaurant/config', requireStaffRole(['manager', 'admin', 'general_manager']), async (req, res) => {
   try {
     const { name, subtitle, tagline, contact, hours, branding, settings } = req.body;
     const slug = req.body.slug || req.restaurantSlug || DEFAULT_RESTAURANT_SLUG;
@@ -254,7 +347,7 @@ app.post('/api/restaurant/config', async (req, res) => {
 // =========================================================================
 // 1C. RESTAURANT ANALYTICS & REVENUE INTELLIGENCE ENDPOINT
 // =========================================================================
-app.get('/api/analytics', (req, res) => {
+app.get('/api/analytics', requireStaffRole(['manager', 'admin', 'general_manager']), (req, res) => {
   try {
     const ordersList = readLocalBackup('orders.json');
     const reservationsList = readLocalBackup('reservations.json');
@@ -386,43 +479,52 @@ app.post('/api/staff/login', async (req, res) => {
         .single();
 
       if (!error && data) {
+        const staffUser = {
+          id: data.id,
+          username: data.username,
+          role: data.role,
+          fullName: data.full_name,
+          restaurantId: data.restaurant_id
+        };
+        const token = createStaffToken(staffUser);
         return res.json({
           success: true,
-          user: {
-            id: data.id,
-            username: data.username,
-            role: data.role,
-            fullName: data.full_name,
-            restaurantId: data.restaurant_id
-          }
+          token,
+          user: staffUser
         });
       }
     } catch (e) {}
 
     // 2. Default Maison Aurelia built-in fallback roles
     if (pinStr === '1419' || pinStr === 'admin') {
+      const staffUser = {
+        id: 'staff-manager',
+        username: 'manager',
+        role: 'manager',
+        fullName: 'General Manager',
+        restaurantId: DEFAULT_RESTAURANT_ID
+      };
+      const token = createStaffToken(staffUser);
       return res.json({
         success: true,
-        user: {
-          id: 'staff-manager',
-          username: 'manager',
-          role: 'manager',
-          fullName: 'General Manager',
-          restaurantId: DEFAULT_RESTAURANT_ID
-        }
+        token,
+        user: staffUser
       });
     }
 
     if (pinStr === '8092') {
+      const staffUser = {
+        id: 'staff-chef',
+        username: 'chef',
+        role: 'kitchen_staff',
+        fullName: 'Executive Chef',
+        restaurantId: DEFAULT_RESTAURANT_ID
+      };
+      const token = createStaffToken(staffUser);
       return res.json({
         success: true,
-        user: {
-          id: 'staff-chef',
-          username: 'chef',
-          role: 'kitchen_staff',
-          fullName: 'Executive Chef',
-          restaurantId: DEFAULT_RESTAURANT_ID
-        }
+        token,
+        user: staffUser
       });
     }
 
@@ -433,9 +535,9 @@ app.post('/api/staff/login', async (req, res) => {
 });
 
 // =========================================================================
-// 1E. CUSTOMER PROFILES & SAVED ADDRESSES
+// 1E. CUSTOMER PROFILES & SAVED ADDRESSES (Secured against IDOR / PII Leaks)
 // =========================================================================
-app.get('/api/customer/profile', async (req, res) => {
+app.get('/api/customer/profile', requireStaffAuth, async (req, res) => {
   try {
     const phone = req.query.phone;
     if (!phone) return res.status(400).json({ error: 'Phone number required' });
@@ -467,7 +569,7 @@ app.get('/api/customer/profile', async (req, res) => {
   }
 });
 
-app.post('/api/customer/profile', async (req, res) => {
+app.post('/api/customer/profile', requireStaffAuth, async (req, res) => {
   try {
     const { phone, name, email, addresses } = req.body;
     if (!phone) return res.status(400).json({ error: 'Phone number required' });
@@ -642,10 +744,22 @@ app.post('/api/payments/intent', async (req, res) => {
   }
 });
 
-// Server-side Payment Verification Callback
+// Server-side Payment Verification Callback (Protected: requires Staff Auth OR Gateway Signature)
 app.post('/api/payments/verify', async (req, res) => {
   try {
+    const authHeader = req.headers.authorization || req.headers['x-staff-token'];
+    let token = null;
+    if (authHeader && authHeader.startsWith('Bearer ')) token = authHeader.substring(7).trim();
+    else if (typeof authHeader === 'string') token = authHeader.trim();
+
+    const staff = verifyStaffToken(token);
     const { orderId, paymentId, transactionRef, signature } = req.body;
+
+    const isValidGatewaySignature = signature && signature === crypto.createHmac('sha256', STAFF_AUTH_SECRET).update(String(orderId)).digest('hex');
+    if (!staff && !isValidGatewaySignature) {
+      return res.status(401).json({ error: 'Unauthorized: Staff authentication or valid signature required for payment verification' });
+    }
+
     if (!orderId) {
       return res.status(400).json({ error: 'Order ID required for verification' });
     }
@@ -794,7 +908,7 @@ function addDeletedRes(id) {
   } catch(e) {}
 }
 
-app.get('/api/orders', async (req, res) => {
+app.get('/api/orders', requireStaffAuth, async (req, res) => {
   try {
     const statusMap = getStatusMap();
     const deletedList = getDeletedOrders();
@@ -963,7 +1077,7 @@ app.post('/api/reservations', async (req, res) => {
   }
 });
 
-app.get('/api/reservations', async (req, res) => {
+app.get('/api/reservations', requireStaffAuth, async (req, res) => {
   try {
     const resStatusMap = getResStatusMap();
     const deletedList = getDeletedRes();
@@ -1025,7 +1139,7 @@ app.get('/api/reservations', async (req, res) => {
 // =========================================================================
 // ADMIN ENDPOINTS (Approval, Status Progress, and Sold Out Toggle)
 // =========================================================================
-app.post('/api/orders/:id/status', async (req, res) => {
+app.post('/api/orders/:id/status', requireStaffAuth, async (req, res) => {
   try {
     const { id } = req.params;
     const { status, reason } = req.body;
@@ -1077,7 +1191,7 @@ app.post('/api/orders/:id/status', async (req, res) => {
   }
 });
 
-app.post('/api/reservations/:id/status', async (req, res) => {
+app.post('/api/reservations/:id/status', requireStaffAuth, async (req, res) => {
   try {
     const { id } = req.params;
     const { status, reason } = req.body;
@@ -1132,11 +1246,11 @@ app.post('/api/reservations/:id/status', async (req, res) => {
 // DELETION & HISTORY CLEANUP ENDPOINTS (Admin & Customer)
 // =========================================================================
 
-// Delete an Order
-app.delete('/api/orders/:id', async (req, res) => {
+// Delete an Order (Restricted to Management)
+app.delete('/api/orders/:id', requireStaffRole(['manager', 'admin', 'general_manager']), async (req, res) => {
   return handleOrderDelete(req, res);
 });
-app.post('/api/orders/:id/delete', async (req, res) => {
+app.post('/api/orders/:id/delete', requireStaffRole(['manager', 'admin', 'general_manager']), async (req, res) => {
   return handleOrderDelete(req, res);
 });
 
@@ -1171,8 +1285,8 @@ async function handleOrderDelete(req, res) {
   }
 }
 
-// Clear all completed/declined orders
-app.post('/api/orders/clear-completed', async (req, res) => {
+// Clear all completed/declined orders (Restricted to Management)
+app.post('/api/orders/clear-completed', requireStaffRole(['manager', 'admin', 'general_manager']), async (req, res) => {
   try {
     const ordersPath = path.join(dataDir, 'orders.json');
     let ordersList = readLocalBackup('orders.json');
@@ -1200,11 +1314,11 @@ app.post('/api/orders/clear-completed', async (req, res) => {
   }
 });
 
-// Delete a Reservation
-app.delete('/api/reservations/:id', async (req, res) => {
+// Delete a Reservation (Restricted to Management)
+app.delete('/api/reservations/:id', requireStaffRole(['manager', 'admin', 'general_manager']), async (req, res) => {
   return handleResDelete(req, res);
 });
-app.post('/api/reservations/:id/delete', async (req, res) => {
+app.post('/api/reservations/:id/delete', requireStaffRole(['manager', 'admin', 'general_manager']), async (req, res) => {
   return handleResDelete(req, res);
 });
 
@@ -1295,8 +1409,8 @@ async function handleResDelete(req, res) {
   }
 }
 
-// Clear all seated/completed/declined reservations
-app.post('/api/reservations/clear-completed', async (req, res) => {
+// Clear all seated/completed/declined reservations (Restricted to Management)
+app.post('/api/reservations/clear-completed', requireStaffRole(['manager', 'admin', 'general_manager']), async (req, res) => {
   try {
     const resPath = path.join(dataDir, 'reservations.json');
     let resList = readLocalBackup('reservations.json');

@@ -117,9 +117,10 @@ create policy "Allow public read access to dining tables"
   on public.dining_tables for select
   using (true);
 
-create policy "Allow public update access to dining tables"
+-- Security Fix: Restrict table updates exclusively to authenticated staff or service role
+create policy "Allow staff update access to dining tables"
   on public.dining_tables for update
-  using (true);
+  using (auth.role() = 'authenticated' or auth.role() = 'service_role');
 
 -- 6. Seed Default Dining Tables for Maison Aurelia
 insert into public.dining_tables (id, restaurant_id, name, capacity, seating_area, status)
@@ -147,9 +148,11 @@ create table if not exists public.staff_accounts (
 
 alter table public.staff_accounts enable row level security;
 
+-- Security Fix: Restrict staff credentials exclusively to authenticated service role or backend
+-- Never expose staff accounts or plaintext PINs to public anonymous anon clients!
 create policy "Allow staff authentication"
-  on public.staff_accounts for select
-  using (true);
+  on public.staff_accounts for all
+  using (auth.role() = 'authenticated' or auth.role() = 'service_role');
 
 -- Seed default Maison Aurelia staff roles
 insert into public.staff_accounts (restaurant_id, username, role, pin_code, full_name)
@@ -172,7 +175,8 @@ create table if not exists public.customer_profiles (
 
 alter table public.customer_profiles enable row level security;
 
+-- Security Fix: Customer PII must be accessed only via authenticated sessions or backend service role
 create policy "Allow customer profile access"
   on public.customer_profiles for all
-  using (true);
+  using (auth.role() = 'authenticated' or auth.role() = 'service_role');
 
