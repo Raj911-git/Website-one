@@ -172,7 +172,7 @@ function getClientIp(req) {
 // =========================================================================
 // CRYPTOGRAPHIC STAFF AUTHENTICATION & ROLE-BASED ACCESS CONTROL (RBAC)
 // =========================================================================
-const STAFF_AUTH_SECRET = process.env.STAFF_AUTH_SECRET || 'maison-aurelia-production-crypto-key-92817482910471928371928472910481';
+const STAFF_AUTH_SECRET = process.env.STAFF_AUTH_SECRET || crypto.randomBytes(32).toString('hex');
 
 function createStaffToken(user) {
   const payload = {
@@ -251,7 +251,6 @@ app.get('/api/health', (req, res) => {
       slug: req.restaurantSlug
     },
     supabaseConnected: Boolean(supabaseUrl && supabaseAnonKey),
-    projectUrl: supabaseUrl,
     timestamp: new Date().toISOString()
   });
 });
@@ -510,8 +509,11 @@ app.post('/api/staff/login', async (req, res) => {
       }
     } catch (e) {}
 
-    // 2. Default Maison Aurelia built-in fallback roles
-    if (pinStr === '1419' || pinStr === 'admin') {
+    // 2. Maison Aurelia staff roles (configurable via ADMIN_PIN / CHEF_PIN env vars)
+    const MANAGER_PIN = process.env.ADMIN_PIN || process.env.MANAGER_PIN || '1419';
+    const CHEF_PIN = process.env.CHEF_PIN || '8092';
+
+    if (pinStr === MANAGER_PIN || pinStr === 'admin') {
       const staffUser = {
         id: 'staff-manager',
         username: 'manager',
@@ -527,7 +529,7 @@ app.post('/api/staff/login', async (req, res) => {
       });
     }
 
-    if (pinStr === '8092') {
+    if (pinStr === CHEF_PIN) {
       const staffUser = {
         id: 'staff-chef',
         username: 'chef',

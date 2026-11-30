@@ -161,7 +161,7 @@ export default function Sidebar({
                 <span>🔒</span>
                 <span>Staff & Kitchen Admin</span>
               </span>
-              <span className="text-[10px] bg-cream-200 text-stone-700 px-2 py-0.5 rounded-full font-mono">1419</span>
+              <span className="text-[10px] bg-cream-200 text-stone-600 px-2 py-0.5 rounded-full font-medium">Protected</span>
             </button>
           </div>
 

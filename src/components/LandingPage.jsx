@@ -290,7 +290,7 @@ export default function LandingPage({
                 type="button"
                 onClick={onOpenAdmin}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[#E8DCC4]/80 hover:text-[#E8DCC4] bg-[#162D1F]/70 hover:bg-[#162D1F] border border-[#E8DCC4]/20 transition cursor-pointer"
-                title="Staff Management (Manager: 1419, Chef: 8092)"
+                title="Staff Operations & Management"
               >
                 <span>🔒 Staff</span>
               </button>

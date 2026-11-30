@@ -219,7 +219,7 @@ export default function MobileNav({
                   }}
                   className="w-full py-2.5 px-3 rounded-xl bg-forest-900 text-cream-100 text-xs font-bold text-center flex items-center justify-center gap-1.5"
                 >
-                  <span>🔒 Staff & Kitchen Admin (PIN: 1419)</span>
+                  <span>🔒 Staff & Kitchen Admin</span>
                 </button>
               </div>
             </div>

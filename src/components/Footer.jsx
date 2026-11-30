@@ -209,7 +209,7 @@ export default function Footer({ setActiveTab, onOpenReservation, onOpenAdmin, o
                 onClick={onOpenAdmin}
                 className="hover:text-[#E8DCC4] transition text-xs flex items-center gap-1 cursor-pointer underline py-1"
               >
-                🔒 Staff & Kitchen Admin (PIN: 1419)
+                🔒 Staff & Kitchen Admin
               </button>
             )}
             <p className="flex items-center gap-1">

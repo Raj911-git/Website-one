@@ -268,20 +268,10 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
           setActiveTab('orders');
         }
       } else {
-        setPinError(data.error || 'Invalid Staff PIN. (Manager: 1419, Chef: 8092)');
+        setPinError(data.error || 'Invalid operational passcode. Access denied.');
       }
     } catch (err) {
-      // Local fallback if offline
-      if (pinInput === '1419' || pinInput === 'admin') {
-        setIsAuthenticated(true);
-        setStaffUser({ username: 'manager', role: 'manager', fullName: 'General Manager' });
-      } else if (pinInput === '8092') {
-        setIsAuthenticated(true);
-        setStaffUser({ username: 'chef', role: 'kitchen_staff', fullName: 'Executive Chef' });
-        setActiveTab('orders');
-      } else {
-        setPinError('Invalid Staff PIN. (Manager: 1419, Chef: 8092)');
-      }
+      setPinError('Authentication service unreachable. Please check connection.');
     } finally {
       setIsLoggingIn(false);
       setPinInput('');
@@ -751,7 +741,10 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
           </form>
 
           <div className="pt-2 border-t border-stone-800 flex items-center justify-between text-xs">
-            <span className="text-stone-500 text-[11px]">Default Passcode: <code className="text-rust-400 font-bold">1419</code></span>
+            <span className="text-stone-500 text-[11px] flex items-center gap-1.5">
+              <Lock size={12} className="text-emerald-500" />
+              <span>Authorized Staff Only</span>
+            </span>
             <button
               type="button"
               onClick={handleExitAdmin}
