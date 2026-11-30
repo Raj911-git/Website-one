@@ -22,7 +22,14 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.supabase.co https://images.unsplash.com https://fonts.googleapis.com https://fonts.gstatic.com data: blob:;");
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.supabase.co https://images.unsplash.com https://fonts.googleapis.com https://fonts.gstatic.com https://*.onrender.com data: blob:; " +
+    "img-src 'self' data: blob: https:; " +
+    "font-src 'self' data: https://fonts.gstatic.com; " +
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+    "connect-src 'self' https://*.supabase.co https://*.onrender.com wss://*.supabase.co;"
+  );
   next();
 });
 
@@ -35,15 +42,23 @@ const allowedOrigins = [
   'http://localhost:5005',
   'http://127.0.0.1:5005',
   'http://localhost:3000',
-  'http://127.0.0.1:3000'
+  'http://127.0.0.1:3000',
+  'https://mansionaurelia.onrender.com',
+  'https://maisonaurelia.onrender.com'
 ];
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin) return callback(null, true);
+    if (
+      allowedOrigins.includes(origin) ||
+      origin.endsWith('.onrender.com') ||
+      origin.endsWith('.vercel.app') ||
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    ) {
       return callback(null, true);
     }
-    return callback(new Error('Cross-Origin Request Blocked by Maison Aurelia Security Policy'), false);
+    return callback(null, false);
   },
   credentials: true
 }));
