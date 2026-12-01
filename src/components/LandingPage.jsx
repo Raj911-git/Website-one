@@ -199,7 +199,7 @@ export default function LandingPage({
           <button 
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none text-left min-w-0 flex-shrink"
+            className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none text-left flex-shrink-0"
           >
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#162B1E] border border-[#E8DCC4]/30 flex items-center justify-center text-[#E8DCC4] shadow-md group-hover:scale-105 transition-transform duration-300 flex-shrink-0">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 sm:w-5 sm:h-5 text-[#E8DCC4]">
@@ -219,8 +219,8 @@ export default function LandingPage({
             </div>
           </button>
 
-          {/* Centered Floating Glass Pill Menu */}
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1 bg-[#162D1F]/80 backdrop-blur-md border border-[#E8DCC4]/20 rounded-full px-2 py-1.5 shadow-xl text-xs font-medium text-[#E8DCC4]/80">
+          {/* Centered Floating Glass Pill Menu (Desktop xl+ so tablets never crowd) */}
+          <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-1 bg-[#162D1F]/80 backdrop-blur-md border border-[#E8DCC4]/20 rounded-full px-2 py-1.5 shadow-xl text-xs font-medium text-[#E8DCC4]/80">
             <button 
               type="button"
               onClick={() => scrollToSection('home')}
