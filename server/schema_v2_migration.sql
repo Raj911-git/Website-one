@@ -154,11 +154,11 @@ create policy "Allow staff authentication"
   on public.staff_accounts for all
   using (auth.role() = 'authenticated' or auth.role() = 'service_role');
 
--- Seed default Maison Aurelia staff roles
+-- Seed default Maison Aurelia staff roles (replace placeholder passcodes with strong alphanumeric passwords before deploying)
 insert into public.staff_accounts (restaurant_id, username, role, pin_code, full_name)
 values
-  ('00000000-0000-0000-0000-000000000001', 'manager', 'manager', '1419', 'General Manager'),
-  ('00000000-0000-0000-0000-000000000001', 'chef', 'kitchen_staff', '8092', 'Executive Chef')
+  ('00000000-0000-0000-0000-000000000001', 'manager', 'manager', 'REPLACE_WITH_STRONG_MANAGER_PASSWORD', 'General Manager'),
+  ('00000000-0000-0000-0000-000000000001', 'chef', 'kitchen_staff', 'REPLACE_WITH_STRONG_CHEF_PASSWORD', 'Executive Chef')
 on conflict (restaurant_id, username) do nothing;
 
 -- 8. Customer Profiles & Saved Addresses Table

@@ -296,7 +296,7 @@ export default function Navbar({
               className="text-left px-4 py-2.5 rounded-xl font-medium text-sm text-stone-600 hover:bg-cream-200 flex items-center justify-between border-t border-cream-200 mt-1 pt-3"
             >
               <span>Staff & Kitchen Admin 🔒</span>
-              <span className="text-[10px] text-rust-600 font-bold bg-rust-50 px-2 py-0.5 rounded-full">PIN Protected</span>
+              <span className="text-[10px] text-rust-600 font-bold bg-rust-50 px-2 py-0.5 rounded-full">Password Protected</span>
             </button>
           </div>
         </div>

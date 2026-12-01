@@ -34,7 +34,9 @@ import {
   TrendingUp,
   BarChart3,
   Award,
-  PieChart
+  PieChart,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { 
   fetchOrdersFromBackend, 
@@ -122,6 +124,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [pinError, setPinError] = useState('');
   const [staffUser, setStaffUser] = useState(null); // { username, role, fullName }
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -242,9 +245,10 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onExitAdmin]);
 
-  // Handle PIN verification & multi-role staff authentication
+  // Handle alphanumeric password verification & multi-role staff authentication
   const handlePinSubmit = async (e) => {
     e.preventDefault();
+    if (!pinInput.trim()) return;
     setIsLoggingIn(true);
     setPinError('');
 
@@ -252,7 +256,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
       const res = await fetch('/api/staff/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: pinInput.trim() })
+        body: JSON.stringify({ password: pinInput.trim(), pin: pinInput.trim() })
       });
 
       const data = await res.json();
@@ -268,7 +272,7 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
           setActiveTab('orders');
         }
       } else {
-        setPinError(data.error || 'Invalid operational passcode. Access denied.');
+        setPinError(data.error || 'Invalid staff password. Access denied.');
       }
     } catch (err) {
       setPinError('Authentication service unreachable. Please check connection.');
@@ -706,15 +710,26 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
 
           <form onSubmit={handlePinSubmit} className="space-y-4">
             <div>
-              <input
-                type="password"
-                maxLength={6}
-                autoFocus
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Enter Staff Passcode"
-                className="w-full text-center tracking-[0.4em] text-xl font-bold py-3.5 px-4 rounded-xl bg-stone-950 border border-stone-700 text-cream-50 placeholder-stone-600 focus:outline-none focus:border-rust-500 focus:ring-1 focus:ring-rust-500"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  maxLength={64}
+                  autoFocus
+                  autoComplete="current-password"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="Enter Staff Password"
+                  className="w-full text-center tracking-[0.15em] text-base sm:text-lg font-bold py-3.5 pl-4 pr-11 rounded-xl bg-stone-950 border border-stone-700 text-cream-50 placeholder-stone-500 placeholder:tracking-normal placeholder:font-medium focus:outline-none focus:border-rust-500 focus:ring-1 focus:ring-rust-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(prev => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-cream-100 p-1 transition cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
               {pinError && (
                 <p className="text-xs text-rose-400 mt-2 font-medium flex items-center justify-center gap-1">
                   <AlertCircle size={13} />
@@ -725,9 +740,10 @@ export default function AdminPanel({ onExitAdmin, onToggleSoldOutDish, soldOutDi
 
             <button
               type="submit"
-              className="w-full py-3.5 rounded-xl bg-rust-600 hover:bg-rust-700 text-white font-bold text-xs uppercase tracking-wider shadow-lg transition active:scale-95 cursor-pointer"
+              disabled={isLoggingIn || !pinInput.trim()}
+              className="w-full py-3.5 rounded-xl bg-rust-600 hover:bg-rust-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs uppercase tracking-wider shadow-lg transition active:scale-95 cursor-pointer"
             >
-              Unlock Operations Panel
+              {isLoggingIn ? 'Verifying Credentials...' : 'Unlock Operations Panel'}
             </button>
 
             <button

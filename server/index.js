@@ -90,9 +90,17 @@ let supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
 if (fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf8');
   envContent.split('\n').forEach(line => {
-    const [key, val] = line.split('=');
-    if (key?.trim() === 'VITE_SUPABASE_URL' && val?.trim()) supabaseUrl = val.trim();
-    if (key?.trim() === 'VITE_SUPABASE_ANON_KEY' && val?.trim()) supabaseAnonKey = val.trim();
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) return;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx === -1) return;
+    const key = trimmed.slice(0, eqIdx).trim();
+    const val = trimmed.slice(eqIdx + 1).trim();
+    if (key && val && !process.env[key]) {
+      process.env[key] = val;
+    }
+    if (key === 'VITE_SUPABASE_URL' && val) supabaseUrl = val;
+    if (key === 'VITE_SUPABASE_ANON_KEY' && val) supabaseAnonKey = val;
   });
 }
 
@@ -467,6 +475,34 @@ app.get('/api/analytics', requireStaffRole(['manager', 'admin', 'general_manager
 // =========================================================================
 // 1D. STAFF AUTHENTICATION & ROLE-BASED ACCESS CONTROL
 // =========================================================================
+// Hashed alphanumeric staff credentials (configurable via ADMIN_PASSWORD / CHEF_PASSWORD env vars)
+const STAFF_CREDENTIALS = {
+  manager: {
+    salt: 'ma-mgr-2026-v2',
+    hash: '0aeaacfd14fb32dfdd31aa9f0de6e78a195ae6d6b60a357f08eaa3002b379bca205277d2c39f6a432cdbd38af37537ecebe35428355b1cec53a47156ccb3b6f6'
+  },
+  chef: {
+    salt: 'ma-chef-2026-v2',
+    hash: '80cdfba2727d0e3585b7742f392c07a4a845f975de412e3609597b7b435d45623339ebccbf59e08306df16e0062c35c802c0150e5cf81f9cfaf6f2a064057640'
+  }
+};
+
+function verifySecretConstantTime(a, b) {
+  const bufA = crypto.createHash('sha256').update(String(a)).digest();
+  const bufB = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function verifyStaffCredential(input, envValue, fallbackEntry) {
+  if (!input) return false;
+  if (envValue) {
+    return verifySecretConstantTime(input, envValue);
+  }
+  const derived = crypto.scryptSync(input, fallbackEntry.salt, 64);
+  const expected = Buffer.from(fallbackEntry.hash, 'hex');
+  return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+}
+
 app.post('/api/staff/login', async (req, res) => {
   try {
     const clientIp = getClientIp(req);
@@ -474,20 +510,28 @@ app.post('/api/staff/login', async (req, res) => {
       return res.status(429).json({ error: 'Too many authentication attempts. Please wait 1 minute before trying again.' });
     }
 
-    const { pin, username } = req.body;
-    if (!pin) {
-      return res.status(400).json({ error: 'PIN or credentials required' });
+    const { password, pin } = req.body;
+    const rawCredential = password || pin;
+    if (!rawCredential || typeof rawCredential !== 'string') {
+      return res.status(400).json({ error: 'Staff password required' });
     }
 
-    const pinStr = sanitizeString(pin, 30);
-    const cleanUsername = sanitizeString(username, 50);
+    const credentialStr = rawCredential.replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim().slice(0, 128);
+    if (!credentialStr) {
+      return res.status(400).json({ error: 'Staff password required' });
+    }
+
+    // Reject legacy weak numeric/default passcodes explicitly
+    if (['1419', '8092', 'admin'].includes(credentialStr.toLowerCase())) {
+      return res.status(401).json({ error: 'Invalid staff password or credentials' });
+    }
 
     // 1. Check database for restaurant-specific staff credentials
     try {
       const { data, error } = await supabase
         .from('staff_accounts')
         .select('*')
-        .eq('pin_code', pinStr)
+        .eq('pin_code', credentialStr)
         .eq('is_active', true)
         .limit(1)
         .single();
@@ -509,11 +553,11 @@ app.post('/api/staff/login', async (req, res) => {
       }
     } catch (e) {}
 
-    // 2. Maison Aurelia staff roles (configurable via ADMIN_PIN / CHEF_PIN env vars)
-    const MANAGER_PIN = process.env.ADMIN_PIN || process.env.MANAGER_PIN || '1419';
-    const CHEF_PIN = process.env.CHEF_PIN || '8092';
+    // 2. Maison Aurelia staff roles (alphanumeric password verification)
+    const envManagerPass = process.env.ADMIN_PASSWORD || process.env.ADMIN_PIN || process.env.MANAGER_PIN;
+    const envChefPass = process.env.CHEF_PASSWORD || process.env.CHEF_PIN;
 
-    if (pinStr === MANAGER_PIN || pinStr === 'admin') {
+    if (verifyStaffCredential(credentialStr, envManagerPass, STAFF_CREDENTIALS.manager)) {
       const staffUser = {
         id: 'staff-manager',
         username: 'manager',
@@ -529,7 +573,7 @@ app.post('/api/staff/login', async (req, res) => {
       });
     }
 
-    if (pinStr === CHEF_PIN) {
+    if (verifyStaffCredential(credentialStr, envChefPass, STAFF_CREDENTIALS.chef)) {
       const staffUser = {
         id: 'staff-chef',
         username: 'chef',
@@ -545,7 +589,7 @@ app.post('/api/staff/login', async (req, res) => {
       });
     }
 
-    return res.status(401).json({ error: 'Invalid Staff PIN or credentials' });
+    return res.status(401).json({ error: 'Invalid staff password or credentials' });
   } catch (err) {
     res.status(500).json({ error: 'Authentication service error' });
   }
