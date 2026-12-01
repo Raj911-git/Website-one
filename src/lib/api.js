@@ -7,9 +7,10 @@ import {
 } from './supabase';
 
 // =========================================================================
-// STAFF CRYPTOGRAPHIC SESSION & AUTH TOKEN MANAGEMENT
+// STAFF & CUSTOMER CRYPTOGRAPHIC SESSION MANAGEMENT
 // =========================================================================
 let inMemoryToken = '';
+let inMemoryCustomerToken = '';
 
 export function getAuthToken() {
   try {
@@ -38,6 +39,103 @@ export function getAuthHeaders(customHeaders = {}) {
     headers['x-staff-token'] = token;
   }
   return headers;
+}
+
+export function getCustomerToken() {
+  try {
+    return localStorage.getItem('maison_customer_token') || inMemoryCustomerToken || '';
+  } catch (e) {
+    return inMemoryCustomerToken || '';
+  }
+}
+
+export function setCustomerToken(token) {
+  inMemoryCustomerToken = token || '';
+  try {
+    if (token) {
+      localStorage.setItem('maison_customer_token', token);
+    } else {
+      localStorage.removeItem('maison_customer_token');
+    }
+  } catch (e) {}
+}
+
+export function getCustomerAuthHeaders(customHeaders = {}) {
+  const token = getCustomerToken();
+  const headers = { ...customHeaders };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+    headers['x-customer-token'] = token;
+  }
+  return headers;
+}
+
+export async function customerSignUp(payload) {
+  const res = await fetch('/api/customer/auth/signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to create account.');
+  }
+  if (data.token) setCustomerToken(data.token);
+  return data;
+}
+
+export async function customerLogin(payload) {
+  const res = await fetch('/api/customer/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Invalid email or password.');
+  }
+  if (data.token) setCustomerToken(data.token);
+  return data;
+}
+
+export async function fetchCurrentCustomer() {
+  const token = getCustomerToken();
+  if (!token) return null;
+  const res = await fetch('/api/customer/auth/me', {
+    headers: getCustomerAuthHeaders()
+  });
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 404) setCustomerToken('');
+    return null;
+  }
+  const data = await res.json();
+  return data.user || null;
+}
+
+export async function updateCustomerAccountProfile(payload) {
+  const token = getCustomerToken();
+  if (!token) return null;
+  const res = await fetch('/api/customer/auth/profile', {
+    method: 'PUT',
+    headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) return null;
+  return await res.json();
+}
+
+export async function syncCustomerFavorites(favorites) {
+  const token = getCustomerToken();
+  if (!token) return null;
+  try {
+    const res = await fetch('/api/customer/auth/favorites', {
+      method: 'PUT',
+      headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ favorites })
+    });
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return null;
 }
 
 export async function submitOrderToBackend(orderData) {
@@ -465,6 +563,32 @@ export async function verifyPaymentOnBackend(verificationData) {
     console.warn('[Payment API] Verification fallback:', err);
   }
   return { success: true, verified: true, offline: true };
+}
+
+export async function createRazorpayOrder(paymentData) {
+  const res = await fetch('/api/payments/razorpay/create-order', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(paymentData)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to initialize Razorpay payment.');
+  }
+  return data;
+}
+
+export async function verifyRazorpayPayment(verificationData) {
+  const res = await fetch('/api/payments/razorpay/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(verificationData)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Payment verification failed.');
+  }
+  return data;
 }
 
 export async function fetchOrderPayment(orderId) {

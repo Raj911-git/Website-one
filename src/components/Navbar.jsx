@@ -13,6 +13,9 @@ export default function Navbar({
   searchQuery,
   setSearchQuery,
   userProfile,
+  customerUser,
+  onOpenAuth,
+  onLogoutCustomer,
   onReturnToLanding,
   onOpenAdmin
 }) {
@@ -213,12 +216,21 @@ export default function Navbar({
               )}
             </button>
 
-            {/* Profile / Account Button */}
+            {/* Profile / Auth Action */}
+            {onOpenAuth && !customerUser && (
+              <button
+                onClick={() => onOpenAuth('signup')}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-forest-800/30 bg-forest-50 hover:bg-forest-900 hover:text-white text-forest-900 text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <span>Sign In / Sign Up</span>
+              </button>
+            )}
+
             <button
               onClick={onOpenProfile}
               aria-label="User Profile"
               className="w-10 h-10 rounded-full bg-forest-900 text-cream-100 flex items-center justify-center hover:bg-forest-800 transition shadow-sm hover:ring-2 hover:ring-rust-500/40"
-              title={`${userProfile.name} (${userProfile.tier})`}
+              title={customerUser ? `${customerUser.name} (Signed In)` : `${userProfile.name} (${userProfile.tier})`}
             >
               <User size={18} />
             </button>

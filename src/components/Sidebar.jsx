@@ -25,6 +25,9 @@ export default function Sidebar({
   reservationsCount = 0,
   notificationsCount,
   userProfile,
+  customerUser,
+  onOpenAuth,
+  onLogoutCustomer,
   onOpenProfile,
   onOpenReservation,
   onReturnToLanding,
@@ -165,17 +168,25 @@ export default function Sidebar({
             </button>
           </div>
 
-          {/* Log Out button matching reference */}
+          {/* Sign In / Log Out button */}
           <div className="pt-1">
-            <button
-              onClick={() => {
-                alert("You are logged in as " + userProfile.name + " (" + userProfile.email + ").");
-              }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-rust-700 hover:bg-rust-50 transition-colors"
-            >
-              <LogOut size={18} className="text-rust-600" />
-              <span>Log Out</span>
-            </button>
+            {customerUser ? (
+              <button
+                onClick={onLogoutCustomer}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-rust-700 hover:bg-rust-50 transition-colors cursor-pointer"
+              >
+                <LogOut size={18} className="text-rust-600" />
+                <span>Sign Out ({customerUser.name.split(' ')[0]})</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => onOpenAuth && onOpenAuth('signup')}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-sm font-bold bg-[#1F3D2B] text-[#E8DCC4] hover:bg-[#162D1F] transition-colors shadow-sm cursor-pointer"
+              >
+                <Sparkles size={16} />
+                <span>Sign In / Create Account</span>
+              </button>
+            )}
           </div>
         </nav>
 

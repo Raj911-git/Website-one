@@ -27,6 +27,9 @@ export default function LandingPage({
   cartCount = 0,
   orders = [],
   reservations = [],
+  customerUser = null,
+  onOpenAuth,
+  onLogoutCustomer,
   onOpenAdmin,
   onOpenLegal
 }) {
@@ -307,6 +310,28 @@ export default function LandingPage({
                 <Calendar size={12} />
                 <span>My Bookings ({reservations.length})</span>
               </button>
+            )}
+
+            {onOpenAuth && (
+              customerUser ? (
+                <button
+                  type="button"
+                  onClick={onLogoutCustomer}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#E8DCC4] bg-[#244732] hover:bg-[#162D1F] border border-[#E8DCC4]/30 transition cursor-pointer"
+                  title="Signed in — click to sign out"
+                >
+                  <span>Hi, {customerUser.name.split(' ')[0]}</span>
+                  <span className="text-[10px] opacity-70">Sign out</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('signup')}
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#E8DCC4] bg-[#162D1F]/80 hover:bg-[#E8DCC4] hover:text-[#1F3D2B] border border-[#E8DCC4]/30 transition cursor-pointer"
+                >
+                  <span>Sign In / Join</span>
+                </button>
+              )
             )}
 
             <button

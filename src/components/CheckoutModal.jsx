@@ -19,13 +19,31 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { autoFormatTime } from '../utils/timeFormat';
+import { createRazorpayOrder, verifyRazorpayPayment } from '../lib/api';
+import RazorpayUpiModal from './RazorpayUpiModal';
+
+function loadRazorpaySdk() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function CheckoutModal({
   isOpen,
   onClose,
   cart,
   userProfile,
-  onOrderSuccess
+  onOrderSuccess,
+  isAuthenticatedCustomer = false,
+  onOpenAuth
 }) {
   // Close on ESC key
   useEffect(() => {
@@ -84,6 +102,21 @@ export default function CheckoutModal({
   const [discountPercent, setDiscountPercent] = useState(0);
   const [couponMessage, setCouponMessage] = useState(null);
 
+  // Razorpay payment flow state
+  const [isInitiatingPayment, setIsInitiatingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
+  const [pendingOrderData, setPendingOrderData] = useState(null);
+  const [sandboxSession, setSandboxSession] = useState(null);
+
+  // Sync checkout guest details when user signs in or updates profile
+  useEffect(() => {
+    if (userProfile) {
+      if (userProfile.name) setCustomerName(userProfile.name);
+      if (userProfile.phone) setCustomerPhone(userProfile.phone);
+      if (userProfile.email) setCustomerEmail(userProfile.email);
+    }
+  }, [userProfile]);
+
   if (!isOpen) return null;
 
   // Handle Preset Arrival Time calculation
@@ -114,20 +147,7 @@ export default function CheckoutModal({
     }
   };
 
-  const handlePlaceOrder = (e) => {
-    e.preventDefault();
-
-    if (!customerName.trim() || !customerPhone.trim()) {
-      alert("Please provide your name and phone number so the kitchen can confirm your order.");
-      return;
-    }
-
-    if (!arrivalTime.trim()) {
-      alert("Please select the expected arrival time at Maison Aurelia.");
-      return;
-    }
-
-    // Trigger celebratory confetti
+  const finalizeOrderWithConfetti = (finalOrderData) => {
     try {
       confetti({
         particleCount: 80,
@@ -135,8 +155,22 @@ export default function CheckoutModal({
         origin: { y: 0.6 },
         colors: ['#143A2C', '#C85227', '#F59E0B', '#FFFFFF']
       });
-    } catch (err) {
-      // Fallback
+    } catch (err) {}
+    onOrderSuccess(finalOrderData);
+  };
+
+  const handlePlaceOrder = async (e) => {
+    e.preventDefault();
+    setPaymentError('');
+
+    if (!customerName.trim() || !customerPhone.trim()) {
+      setPaymentError("Please provide your name and phone number so the kitchen can confirm your order.");
+      return;
+    }
+
+    if (!arrivalTime.trim()) {
+      setPaymentError("Please select the expected arrival time at Maison Aurelia.");
+      return;
     }
 
     const orderData = {
@@ -152,6 +186,7 @@ export default function CheckoutModal({
       tableNumber: orderType === 'dine-in' ? (tableNumber || 'Table assigned upon arrival') : null,
       specialInstructions,
       paymentMethod,
+      paymentStatus: paymentMethod === 'counter' ? 'pay_on_arrival' : 'pending_payment',
       subtotal,
       discountAmount,
       gst,
@@ -160,7 +195,73 @@ export default function CheckoutModal({
       status: 'Pending Approval'
     };
 
-    onOrderSuccess(orderData);
+    if (paymentMethod === 'counter') {
+      finalizeOrderWithConfetti(orderData);
+      return;
+    }
+
+    // Razorpay UPI / Card Flow
+    setIsInitiatingPayment(true);
+    try {
+      const rzpSession = await createRazorpayOrder({
+        orderId: orderData.orderId,
+        amount: grandTotal,
+        currency: 'INR',
+        paymentMethod,
+        customerName,
+        customerEmail,
+        customerPhone
+      });
+
+      if (rzpSession.mode === 'razorpay' && rzpSession.keyId) {
+        const sdkLoaded = await loadRazorpaySdk();
+        if (!sdkLoaded || !window.Razorpay) {
+          throw new Error('Could not load Razorpay Checkout SDK. Please try again or pay on arrival.');
+        }
+
+        const rzp = new window.Razorpay({
+          key: rzpSession.keyId,
+          amount: rzpSession.amount,
+          currency: rzpSession.currency || 'INR',
+          name: 'Maison Aurelia',
+          description: `Order #${orderData.orderId}`,
+          order_id: rzpSession.razorpayOrderId,
+          prefill: {
+            name: customerName,
+            email: customerEmail,
+            contact: customerPhone
+          },
+          theme: { color: '#1F3D2B' },
+          handler: async (response) => {
+            try {
+              const verified = await verifyRazorpayPayment({
+                orderId: orderData.orderId,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                mode: 'razorpay'
+              });
+              finalizeOrderWithConfetti({
+                ...orderData,
+                paymentStatus: 'paid_verified',
+                transactionRef: verified.transactionRef
+              });
+            } catch (verifyErr) {
+              setPaymentError(verifyErr.message || 'Payment verification failed.');
+            }
+          }
+        });
+        rzp.open();
+      } else {
+        // Built-in UPI Sandbox Test Mode (works immediately without Razorpay account)
+        setPendingOrderData(orderData);
+        setSandboxSession(rzpSession);
+      }
+    } catch (err) {
+      setPaymentError(err.message || 'Could not start UPI payment. You can switch to Pay on Arrival.');
+    } finally {
+      setIsInitiatingPayment(false);
+    }
   };
 
   return (
@@ -426,9 +527,20 @@ export default function CheckoutModal({
 
           {/* Customer Details Form */}
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-cream-300 shadow-soft space-y-3">
-            <h3 className="font-serif font-bold text-stone-900 text-base">
-              Guest Contact Information
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-serif font-bold text-stone-900 text-base">
+                Guest Contact Information
+              </h3>
+              {!isAuthenticatedCustomer && onOpenAuth && (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="text-[11px] font-bold text-[#1F3D2B] bg-[#E8DCC4]/60 hover:bg-[#E8DCC4] px-3 py-1 rounded-full transition cursor-pointer"
+                >
+                  Sign In / Create Account →
+                </button>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -624,6 +736,12 @@ export default function CheckoutModal({
 
           {/* Action Buttons */}
           <div className="space-y-2 pt-2">
+            {paymentError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
+                <AlertCircle size={14} className="text-rose-600 flex-shrink-0" />
+                <span>{paymentError}</span>
+              </div>
+            )}
             <p className="text-[11px] text-stone-500 text-center">
               ℹ️ Your inquiry will be sent directly to the kitchen manager for approval before cooking begins.
             </p>
@@ -637,9 +755,18 @@ export default function CheckoutModal({
               </button>
               <button
                 type="submit"
-                className="flex-1 py-3.5 px-6 rounded-2xl bg-rust-600 hover:bg-rust-700 active:scale-95 text-white font-bold text-sm tracking-wide shadow-md transition flex items-center justify-center gap-2"
+                disabled={isInitiatingPayment}
+                className="flex-1 py-3.5 px-6 rounded-2xl bg-rust-600 hover:bg-rust-700 disabled:opacity-60 active:scale-95 text-white font-bold text-sm tracking-wide shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>Send Order Inquiry (₹{grandTotal})</span>
+                <span>
+                  {isInitiatingPayment
+                    ? 'Connecting Payment Gateway...'
+                    : paymentMethod === 'upi'
+                      ? `Pay ₹${grandTotal} via Razorpay UPI`
+                      : paymentMethod === 'card'
+                        ? `Pay ₹${grandTotal} via Card`
+                        : `Send Order Inquiry (₹${grandTotal})`}
+                </span>
                 <Sparkles size={16} />
               </button>
             </div>
@@ -648,6 +775,29 @@ export default function CheckoutModal({
         </form>
 
       </div>
+
+      {/* Built-in Razorpay UPI Sandbox Modal (Auto-active when no live Razorpay keys are set) */}
+      <RazorpayUpiModal
+        isOpen={Boolean(sandboxSession)}
+        paymentSession={sandboxSession}
+        customerInfo={{ customerName, customerPhone, customerEmail }}
+        onCancel={() => {
+          setSandboxSession(null);
+          setPendingOrderData(null);
+        }}
+        onSuccess={({ transactionRef, upiVpa }) => {
+          const completedOrder = {
+            ...pendingOrderData,
+            paymentStatus: 'paid_verified',
+            transactionRef,
+            upiVpa,
+            paymentProvider: 'razorpay_upi_sandbox'
+          };
+          setSandboxSession(null);
+          setPendingOrderData(null);
+          finalizeOrderWithConfetti(completedOrder);
+        }}
+      />
     </div>
   );
 }

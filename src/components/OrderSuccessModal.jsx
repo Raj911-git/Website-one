@@ -261,9 +261,16 @@ export default function OrderSuccessModal({
                 <span>Total Amount Payable</span>
                 <span className="font-serif text-xl font-bold text-rust-600">₹{grandTotal}</span>
               </div>
-              <p className="text-[11px] text-stone-500 pt-0.5">
-                Payment Option: <strong className="uppercase text-stone-800">{order.paymentMethod || 'Pay at Counter (Cash / UPI)'}</strong>
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-stone-500">
+                <span>
+                  Payment Option: <strong className="uppercase text-stone-800">{order.paymentMethod || 'Pay at Counter (Cash / UPI)'}</strong>
+                </span>
+                {order.paymentStatus === 'paid_verified' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300">
+                    ✓ Paid & Verified {order.transactionRef ? `(${order.transactionRef})` : ''}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Official Kitchen Status Notice */}

@@ -21,6 +21,7 @@ const TableReservationModal = lazy(() => import('./components/TableReservationMo
 const ProfileModal = lazy(() => import('./components/ProfileModal'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const LegalModal = lazy(() => import('./components/LegalModal'));
+const AuthModal = lazy(() => import('./components/AuthModal'));
 const AddressesView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.AddressesView })));
 const PaymentMethodsView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.PaymentMethodsView })));
 const NotificationsView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.NotificationsView })));
@@ -136,6 +137,68 @@ export default function App() {
   const [isOrdersModalOpen, setIsOrdersModalOpen] = useState(false);
   const [ordersModalSubTab, setOrdersModalSubTab] = useState('orders'); // 'orders' | 'reservations'
   const [legalModalConfig, setLegalModalConfig] = useState({ isOpen: false, tab: 'privacy' });
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState('signup');
+  const [customerUser, setCustomerUser] = useState(null);
+
+  // Restore signed-in customer session (if token present)
+  useEffect(() => {
+    loadApi()
+      .then(api => api.fetchCurrentCustomer())
+      .then(user => {
+        if (user) {
+          setCustomerUser(user);
+          setUserProfile(prev => ({
+            ...prev,
+            name: user.name || prev.name,
+            email: user.email || prev.email,
+            phone: user.phone || prev.phone,
+            address: user.address || prev.address,
+            tier: user.tier || prev.tier,
+            points: user.points ?? prev.points
+          }));
+          if (Array.isArray(user.favorites)) {
+            setFavorites(user.favorites);
+            try { localStorage.setItem('maison_favorites', JSON.stringify(user.favorites)); } catch(e) {}
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleAuthSuccess = (user, authMode) => {
+    setCustomerUser(user);
+    setUserProfile(prev => ({
+      ...prev,
+      name: user.name || prev.name,
+      email: user.email || prev.email,
+      phone: user.phone || prev.phone,
+      address: user.address || prev.address,
+      tier: user.tier || 'Imperial Member',
+      points: user.points ?? 250
+    }));
+    if (Array.isArray(user.favorites)) {
+      setFavorites(user.favorites);
+      try { localStorage.setItem('maison_favorites', JSON.stringify(user.favorites)); } catch(e) {}
+    }
+    showToast(authMode === 'signup' ? `Welcome to Maison Aurelia, ${user.name}! (+250 pts)` : `Welcome back, ${user.name}!`);
+  };
+
+  const handleCustomerLogout = async () => {
+    const api = await loadApi();
+    api.setCustomerToken('');
+    setCustomerUser(null);
+    setUserProfile({
+      name: 'Guest Diner',
+      email: 'guest@maisonaurelia.com',
+      phone: '+91 9101414193',
+      tier: 'Guest Experience',
+      points: 0,
+      avatar: null,
+      address: '74 Royal Promenade, Luxury Hotel District'
+    });
+    showToast('Signed out of your guest account', 'info');
+  };
 
   // Sync hash (#admin, #portal) and browser back/forward navigation
   useEffect(() => {
@@ -399,13 +462,20 @@ export default function App() {
     }, 3500);
   };
 
-  // Toggle favorite dish
+  // Toggle favorite dish (persisted to localStorage & synced to signed-in account)
   const handleToggleFavorite = (dishId) => {
-    if (favorites.includes(dishId)) {
-      setFavorites(favorites.filter(id => id !== dishId));
+    const exists = favorites.includes(dishId);
+    const updatedFavs = exists ? favorites.filter(id => id !== dishId) : [...favorites, dishId];
+    setFavorites(updatedFavs);
+    try {
+      localStorage.setItem('maison_favorites', JSON.stringify(updatedFavs));
+    } catch(e) {}
+    if (customerUser) {
+      loadApi().then(api => api.syncCustomerFavorites(updatedFavs)).catch(() => {});
+    }
+    if (exists) {
       showToast('Removed from favorites', 'info');
     } else {
-      setFavorites([...favorites, dishId]);
       showToast('Added to your favorites wishlist ❤️');
     }
   };
@@ -562,6 +632,12 @@ export default function App() {
           cartCount={totalCartCount}
           orders={orders}
           reservations={customerReservations}
+          customerUser={customerUser}
+          onOpenAuth={(mode = 'signup') => {
+            setAuthModalMode(mode);
+            setIsAuthModalOpen(true);
+          }}
+          onLogoutCustomer={handleCustomerLogout}
           onOpenAdmin={handleOpenAdmin}
           onOpenLegal={(tab) => setLegalModalConfig({ isOpen: true, tab: tab || 'privacy' })}
         />
@@ -582,6 +658,12 @@ export default function App() {
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             userProfile={userProfile}
+            customerUser={customerUser}
+            onOpenAuth={(mode = 'signup') => {
+              setAuthModalMode(mode);
+              setIsAuthModalOpen(true);
+            }}
+            onLogoutCustomer={handleCustomerLogout}
             onReturnToLanding={handleReturnToLanding}
             onOpenAdmin={handleOpenAdmin}
           />
@@ -621,6 +703,12 @@ export default function App() {
               cartCount={totalCartCount}
               notificationsCount={notifications.length}
               userProfile={userProfile}
+              customerUser={customerUser}
+              onOpenAuth={(mode = 'signup') => {
+                setAuthModalMode(mode);
+                setIsAuthModalOpen(true);
+              }}
+              onLogoutCustomer={handleCustomerLogout}
               onOpenCart={() => setIsCartOpen(true)}
               onOpenReservation={() => setIsReservationOpen(true)}
               onOpenProfile={() => setIsProfileOpen(true)}
@@ -640,6 +728,12 @@ export default function App() {
                 reservationsCount={customerReservations.length}
                 notificationsCount={notifications.length}
                 userProfile={userProfile}
+                customerUser={customerUser}
+                onOpenAuth={(mode = 'signup') => {
+                  setAuthModalMode(mode);
+                  setIsAuthModalOpen(true);
+                }}
+                onLogoutCustomer={handleCustomerLogout}
                 onOpenProfile={() => setIsProfileOpen(true)}
                 onOpenReservation={() => setIsReservationOpen(true)}
                 onReturnToLanding={handleReturnToLanding}
@@ -786,6 +880,11 @@ export default function App() {
         onClose={() => setIsCheckoutOpen(false)}
         cart={cart}
         userProfile={userProfile}
+        isAuthenticatedCustomer={Boolean(customerUser)}
+        onOpenAuth={() => {
+          setAuthModalMode('signup');
+          setIsAuthModalOpen(true);
+        }}
         onOrderSuccess={handleOrderSuccess}
       />
 
@@ -826,8 +925,26 @@ export default function App() {
         userProfile={userProfile}
         onUpdateProfile={(updated) => {
           setUserProfile(updated);
+          if (customerUser) {
+            loadApi()
+              .then(api => api.updateCustomerAccountProfile({
+                name: updated.name,
+                phone: updated.phone,
+                address: updated.address
+              }))
+              .catch(() => {});
+          }
           showToast('Profile information updated successfully');
         }}
+      />
+
+      {/* Customer Sign Up / Sign In Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        initialMode={authModalMode}
+        currentFavorites={favorites}
+        onAuthSuccess={handleAuthSuccess}
       />
 
       {/* Dining Orders & Reservations Tracking Modal */}

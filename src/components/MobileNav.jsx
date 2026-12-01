@@ -27,6 +27,9 @@ export default function MobileNav({
   cartCount,
   notificationsCount,
   userProfile,
+  customerUser,
+  onOpenAuth,
+  onLogoutCustomer,
   onOpenCart,
   onOpenReservation,
   onOpenProfile,
@@ -203,6 +206,27 @@ export default function MobileNav({
               })}
 
               <div className="pt-2 space-y-2">
+                {customerUser ? (
+                  <button
+                    onClick={() => {
+                      if (onLogoutCustomer) onLogoutCustomer();
+                      setAccountDrawerOpen(false);
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold text-center cursor-pointer"
+                  >
+                    Sign Out ({customerUser.name.split(' ')[0]})
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      if (onOpenAuth) onOpenAuth('signup');
+                      setAccountDrawerOpen(false);
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#1F3D2B] text-[#E8DCC4] text-xs font-bold text-center cursor-pointer"
+                  >
+                    Sign In / Create Account
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     onOpenProfile();

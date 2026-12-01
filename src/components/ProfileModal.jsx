@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, User, Mail, Phone, MapPin, Award, Check } from 'lucide-react';
 
 export default function ProfileModal({ isOpen, onClose, userProfile, onUpdateProfile }) {
@@ -7,6 +7,13 @@ export default function ProfileModal({ isOpen, onClose, userProfile, onUpdatePro
   const [phone, setPhone] = useState(userProfile.phone);
   const [address, setAddress] = useState(userProfile.address || 'Suite 402, 74 Royal Promenade');
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setName(userProfile.name || '');
+    setEmail(userProfile.email || '');
+    setPhone(userProfile.phone || '');
+    setAddress(userProfile.address || 'Suite 402, 74 Royal Promenade');
+  }, [userProfile]);
 
   if (!isOpen) return null;
 

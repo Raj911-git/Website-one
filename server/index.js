@@ -24,11 +24,12 @@ app.use((req, res, next) => {
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.supabase.co https://images.unsplash.com https://fonts.googleapis.com https://fonts.gstatic.com https://*.onrender.com data: blob:; " +
+    "default-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.supabase.co https://images.unsplash.com https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com https://*.onrender.com data: blob:; " +
     "img-src 'self' data: blob: https:; " +
     "font-src 'self' data: https://fonts.gstatic.com; " +
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-    "connect-src 'self' https://*.supabase.co https://*.onrender.com wss://*.supabase.co;"
+    "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; " +
+    "connect-src 'self' https://*.supabase.co https://api.razorpay.com https://lumberjack.razorpay.com https://*.onrender.com wss://*.supabase.co;"
   );
   next();
 });
@@ -182,27 +183,19 @@ function getClientIp(req) {
 // =========================================================================
 const STAFF_AUTH_SECRET = process.env.STAFF_AUTH_SECRET || crypto.randomBytes(32).toString('hex');
 
-function createStaffToken(user) {
-  const payload = {
-    id: user.id || 'staff-' + user.username,
-    username: user.username,
-    role: user.role,
-    fullName: user.fullName || user.username,
-    restaurantId: user.restaurantId || DEFAULT_RESTAURANT_ID,
-    exp: Date.now() + 12 * 60 * 60 * 1000 // 12-hour session
-  };
+function signHmacToken(payload) {
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const signature = crypto.createHmac('sha256', STAFF_AUTH_SECRET).update(body).digest('base64url');
   return `${body}.${signature}`;
 }
 
-function verifyStaffToken(token) {
+function verifyHmacToken(token) {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [body, signature] = parts;
   const expectedSignature = crypto.createHmac('sha256', STAFF_AUTH_SECRET).update(body).digest('base64url');
-  
+
   if (signature.length !== expectedSignature.length) return null;
   const match = crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
   if (!match) return null;
@@ -216,21 +209,68 @@ function verifyStaffToken(token) {
   }
 }
 
-function requireStaffAuth(req, res, next) {
-  const authHeader = req.headers.authorization || req.headers['x-staff-token'];
-  let token = null;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.substring(7).trim();
-  } else if (typeof authHeader === 'string') {
-    token = authHeader.trim();
-  }
+function createStaffToken(user) {
+  return signHmacToken({
+    scope: 'staff',
+    id: user.id || 'staff-' + user.username,
+    username: user.username,
+    role: user.role,
+    fullName: user.fullName || user.username,
+    restaurantId: user.restaurantId || DEFAULT_RESTAURANT_ID,
+    exp: Date.now() + 12 * 60 * 60 * 1000 // 12-hour session
+  });
+}
 
+function verifyStaffToken(token) {
+  const payload = verifyHmacToken(token);
+  if (!payload || payload.scope === 'customer') return null;
+  return payload;
+}
+
+function createCustomerToken(customer) {
+  return signHmacToken({
+    scope: 'customer',
+    id: customer.id,
+    email: customer.email,
+    name: customer.name,
+    phone: customer.phone,
+    restaurantId: customer.restaurantId || DEFAULT_RESTAURANT_ID,
+    exp: Date.now() + 7 * 24 * 60 * 60 * 1000 // 7-day customer session
+  });
+}
+
+function verifyCustomerToken(token) {
+  const payload = verifyHmacToken(token);
+  if (!payload || payload.scope !== 'customer') return null;
+  return payload;
+}
+
+function extractBearerToken(req, altHeader) {
+  const authHeader = req.headers.authorization || (altHeader ? req.headers[altHeader] : null);
+  if (!authHeader || typeof authHeader !== 'string') return null;
+  if (authHeader.startsWith('Bearer ')) return authHeader.substring(7).trim();
+  return authHeader.trim();
+}
+
+function requireStaffAuth(req, res, next) {
+  const token = extractBearerToken(req, 'x-staff-token');
   const staff = verifyStaffToken(token);
   if (!staff) {
     return res.status(401).json({ error: 'Unauthorized: Valid staff session token required' });
   }
 
   req.staffUser = staff;
+  next();
+}
+
+function requireCustomerAuth(req, res, next) {
+  const token = extractBearerToken(req, 'x-customer-token');
+  const customer = verifyCustomerToken(token);
+  if (!customer) {
+    return res.status(401).json({ error: 'Unauthorized: Please sign in to your guest account' });
+  }
+
+  req.customerUser = customer;
   next();
 }
 
@@ -596,6 +636,258 @@ app.post('/api/staff/login', async (req, res) => {
 });
 
 // =========================================================================
+// 1D-B. CUSTOMER ACCOUNT SIGN-UP, LOGIN & FAVORITES SYNC (Supabase + Local)
+// =========================================================================
+const customersPath = path.join(dataDir, 'customers.json');
+
+function readCustomers() {
+  try {
+    if (fs.existsSync(customersPath)) {
+      return JSON.parse(fs.readFileSync(customersPath, 'utf8'));
+    }
+  } catch (e) {}
+  return [];
+}
+
+function writeCustomers(list) {
+  try {
+    fs.writeFileSync(customersPath, JSON.stringify(list, null, 2));
+  } catch (e) {
+    console.error('Failed to persist customers:', e.message);
+  }
+}
+
+function sanitizeCustomerRecord(c) {
+  if (!c) return null;
+  return {
+    id: c.id,
+    name: c.name,
+    email: c.email,
+    phone: c.phone || '',
+    address: c.address || '',
+    tier: c.tier || 'Imperial Member',
+    points: Number(c.points || 250),
+    favorites: Array.isArray(c.favorites) ? c.favorites : [1, 2, 3, 4, 5, 6, 7],
+    createdAt: c.createdAt
+  };
+}
+
+app.post('/api/customer/auth/signup', async (req, res) => {
+  try {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`cust_signup_${clientIp}`, 8, 60000)) {
+      return res.status(429).json({ error: 'Too many sign-up attempts. Please wait a minute.' });
+    }
+
+    const { name, email, phone, password, address, favorites } = req.body;
+    const cleanName = sanitizeString(name, 80);
+    const cleanEmail = sanitizeString(email, 120).toLowerCase();
+    const cleanPhone = sanitizeString(phone, 30);
+    const cleanAddress = sanitizeString(address || '', 200);
+    const rawPassword = typeof password === 'string' ? password.trim() : '';
+
+    if (!cleanName || !cleanEmail || !cleanEmail.includes('@')) {
+      return res.status(400).json({ error: 'Please provide your full name and a valid email address.' });
+    }
+    if (!cleanPhone || cleanPhone.length < 7) {
+      return res.status(400).json({ error: 'Please provide a valid phone number.' });
+    }
+    if (rawPassword.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    }
+
+    const customers = readCustomers();
+    if (customers.some(c => c.email === cleanEmail)) {
+      return res.status(409).json({ error: 'An account with this email already exists. Please sign in.' });
+    }
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const passwordHash = crypto.scryptSync(rawPassword, salt, 64).toString('hex');
+
+    // Sync registration to Supabase Auth & customer_profiles (non-blocking)
+    let supabaseUserId = null;
+    try {
+      const { data: sbAuthData } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: rawPassword,
+        options: {
+          data: { full_name: cleanName, phone: cleanPhone }
+        }
+      });
+      if (sbAuthData?.user?.id) {
+        supabaseUserId = sbAuthData.user.id;
+      }
+    } catch (e) {}
+
+    try {
+      await supabase.from('customer_profiles').upsert([{
+        phone: cleanPhone,
+        name: cleanName,
+        email: cleanEmail,
+        tier: 'Imperial Member',
+        loyalty_points: 250,
+        saved_addresses: cleanAddress ? [{ label: 'Primary', address: cleanAddress }] : []
+      }], { onConflict: 'phone' });
+    } catch (e) {}
+
+    const newCustomer = {
+      id: supabaseUserId || ('CUST-' + crypto.randomBytes(6).toString('hex').toUpperCase()),
+      restaurantId: req.restaurantId,
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      address: cleanAddress || 'Suite 402, 74 Royal Promenade, Luxury Hotel District',
+      tier: 'Imperial Member',
+      points: 250,
+      favorites: Array.isArray(favorites) ? favorites : [1, 2, 3, 4, 5, 6, 7],
+      salt,
+      passwordHash,
+      createdAt: new Date().toISOString()
+    };
+
+    customers.unshift(newCustomer);
+    writeCustomers(customers);
+
+    const safeUser = sanitizeCustomerRecord(newCustomer);
+    const token = createCustomerToken(safeUser);
+    return res.status(201).json({
+      success: true,
+      token,
+      user: safeUser,
+      supabaseSynced: Boolean(supabaseUserId)
+    });
+  } catch (err) {
+    console.error('Customer signup error:', err);
+    res.status(500).json({ error: 'Unable to create account right now.' });
+  }
+});
+
+app.post('/api/customer/auth/login', async (req, res) => {
+  try {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`cust_login_${clientIp}`, 12, 60000)) {
+      return res.status(429).json({ error: 'Too many sign-in attempts. Please wait a minute.' });
+    }
+
+    const { email, password } = req.body;
+    const cleanEmail = sanitizeString(email, 120).toLowerCase();
+    const rawPassword = typeof password === 'string' ? password.trim() : '';
+
+    if (!cleanEmail || !rawPassword) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
+
+    const customers = readCustomers();
+    let matched = customers.find(c => c.email === cleanEmail);
+
+    if (matched) {
+      const derived = crypto.scryptSync(rawPassword, matched.salt, 64);
+      const expected = Buffer.from(matched.passwordHash, 'hex');
+      if (derived.length !== expected.length || !crypto.timingSafeEqual(derived, expected)) {
+        return res.status(401).json({ error: 'Invalid email or password.' });
+      }
+    } else {
+      // Fallback: check Supabase Auth in case user was registered directly in Supabase
+      try {
+        const { data: sbLogin, error: sbErr } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: rawPassword
+        });
+        if (sbErr || !sbLogin?.user) {
+          return res.status(401).json({ error: 'Invalid email or password.' });
+        }
+        const meta = sbLogin.user.user_metadata || {};
+        const salt = crypto.randomBytes(16).toString('hex');
+        const passwordHash = crypto.scryptSync(rawPassword, salt, 64).toString('hex');
+        matched = {
+          id: sbLogin.user.id,
+          restaurantId: req.restaurantId,
+          name: meta.full_name || cleanEmail.split('@')[0],
+          email: cleanEmail,
+          phone: meta.phone || '',
+          address: '',
+          tier: 'Imperial Member',
+          points: 250,
+          favorites: [1, 2, 3, 4, 5, 6, 7],
+          salt,
+          passwordHash,
+          createdAt: new Date().toISOString()
+        };
+        customers.unshift(matched);
+        writeCustomers(customers);
+      } catch (e) {
+        return res.status(401).json({ error: 'Invalid email or password.' });
+      }
+    }
+
+    const safeUser = sanitizeCustomerRecord(matched);
+    const token = createCustomerToken(safeUser);
+    return res.json({
+      success: true,
+      token,
+      user: safeUser
+    });
+  } catch (err) {
+    console.error('Customer login error:', err);
+    res.status(500).json({ error: 'Authentication service error.' });
+  }
+});
+
+app.get('/api/customer/auth/me', requireCustomerAuth, (req, res) => {
+  const customers = readCustomers();
+  const matched = customers.find(c => c.id === req.customerUser.id || c.email === req.customerUser.email);
+  if (!matched) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  return res.json({ success: true, user: sanitizeCustomerRecord(matched) });
+});
+
+app.put('/api/customer/auth/profile', requireCustomerAuth, (req, res) => {
+  const { name, phone, address } = req.body;
+  const customers = readCustomers();
+  let updatedUser = null;
+  const nextCustomers = customers.map(c => {
+    if (c.id === req.customerUser.id || c.email === req.customerUser.email) {
+      updatedUser = {
+        ...c,
+        name: name ? sanitizeString(name, 80) : c.name,
+        phone: phone ? sanitizeString(phone, 30) : c.phone,
+        address: typeof address === 'string' ? sanitizeString(address, 200) : c.address
+      };
+      return updatedUser;
+    }
+    return c;
+  });
+  if (!updatedUser) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  writeCustomers(nextCustomers);
+  return res.json({ success: true, user: sanitizeCustomerRecord(updatedUser) });
+});
+
+app.put('/api/customer/auth/favorites', requireCustomerAuth, (req, res) => {
+  const { favorites } = req.body;
+  if (!Array.isArray(favorites)) {
+    return res.status(400).json({ error: 'Favorites must be an array.' });
+  }
+  const cleanFavs = favorites.filter(id => Number.isInteger(Number(id))).map(Number).slice(0, 100);
+  const customers = readCustomers();
+  let updatedUser = null;
+  const nextCustomers = customers.map(c => {
+    if (c.id === req.customerUser.id || c.email === req.customerUser.email) {
+      updatedUser = { ...c, favorites: cleanFavs };
+      return updatedUser;
+    }
+    return c;
+  });
+  if (!updatedUser) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  writeCustomers(nextCustomers);
+  return res.json({ success: true, favorites: cleanFavs });
+});
+
+// =========================================================================
 // 1E. CUSTOMER PROFILES & SAVED ADDRESSES (Secured against IDOR / PII Leaks)
 // =========================================================================
 app.get('/api/customer/profile', requireStaffAuth, async (req, res) => {
@@ -805,14 +1097,264 @@ app.post('/api/payments/intent', async (req, res) => {
   }
 });
 
+async function markOrderPaymentPaid(orderIdStr, paymentId, transactionRef, extraFields = {}) {
+  let paymentsList = readLocalBackup('payments.json');
+  let paymentFound = false;
+
+  paymentsList = paymentsList.map(p => {
+    if (p.order_id === orderIdStr || (paymentId && (p.payment_id === paymentId || p.razorpay_order_id === paymentId))) {
+      paymentFound = true;
+      return {
+        ...p,
+        ...extraFields,
+        status: 'paid_verified',
+        transaction_ref: transactionRef,
+        verified_at: new Date().toISOString()
+      };
+    }
+    return p;
+  });
+
+  if (!paymentFound) {
+    paymentsList.unshift({
+      payment_id: paymentId || `PAY-${Date.now()}`,
+      order_id: orderIdStr,
+      ...extraFields,
+      status: 'paid_verified',
+      transaction_ref: transactionRef,
+      verified_at: new Date().toISOString()
+    });
+  }
+
+  fs.writeFileSync(path.join(dataDir, 'payments.json'), JSON.stringify(paymentsList, null, 2));
+
+  let ordersList = readLocalBackup('orders.json');
+  ordersList = ordersList.map(ord => {
+    if (String(ord.id) === orderIdStr) {
+      return { ...ord, payment_status: 'paid_verified' };
+    }
+    return ord;
+  });
+  fs.writeFileSync(path.join(dataDir, 'orders.json'), JSON.stringify(ordersList, null, 2));
+
+  try {
+    await supabase.from('orders').update({ payment_status: 'paid_verified' }).eq('id', orderIdStr);
+  } catch (e) {}
+}
+
+// Razorpay Order Creation (Supports Official Razorpay Test/Live Keys OR Built-in UPI Sandbox Simulator)
+app.post('/api/payments/razorpay/create-order', async (req, res) => {
+  try {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`rzp_order_${clientIp}`, 20, 60000)) {
+      return res.status(429).json({ error: 'Too many payment requests. Please wait a moment.' });
+    }
+
+    const { orderId, amount, currency, paymentMethod, customerName, customerEmail, customerPhone } = req.body;
+    const numericAmount = Number(amount);
+    if (!orderId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return res.status(400).json({ error: 'Valid order ID and positive amount are required.' });
+    }
+
+    const cleanOrderId = sanitizeString(orderId, 50);
+    const amountPaise = Math.round(numericAmount * 100);
+    const cleanCurrency = sanitizeString(currency || 'INR', 10).toUpperCase();
+    const rzpKeyId = process.env.RAZORPAY_KEY_ID || '';
+    const rzpKeySecret = process.env.RAZORPAY_KEY_SECRET || '';
+
+    if (rzpKeyId && rzpKeySecret) {
+      const auth = Buffer.from(`${rzpKeyId}:${rzpKeySecret}`).toString('base64');
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Basic ${auth}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: cleanCurrency,
+          receipt: cleanOrderId,
+          notes: {
+            restaurant_order_id: cleanOrderId,
+            payment_preference: sanitizeString(paymentMethod || 'upi', 30)
+          }
+        })
+      });
+
+      const rzpData = await rzpRes.json();
+      if (!rzpRes.ok || !rzpData?.id) {
+        return res.status(502).json({ error: rzpData?.error?.description || 'Failed to create Razorpay order.' });
+      }
+
+      saveLocalBackup('payments.json', {
+        payment_id: rzpData.id,
+        razorpay_order_id: rzpData.id,
+        order_id: cleanOrderId,
+        restaurant_id: req.restaurantId,
+        amount: numericAmount,
+        amount_paise: amountPaise,
+        currency: cleanCurrency,
+        payment_method: sanitizeString(paymentMethod || 'upi', 30),
+        provider: 'razorpay',
+        status: 'pending_payment',
+        customer_name: sanitizeString(customerName || '', 80),
+        customer_email: sanitizeString(customerEmail || '', 120),
+        customer_phone: sanitizeString(customerPhone || '', 30),
+        created_at: new Date().toISOString()
+      });
+
+      return res.json({
+        success: true,
+        mode: 'razorpay',
+        keyId: rzpKeyId,
+        razorpayOrderId: rzpData.id,
+        orderId: cleanOrderId,
+        amount: amountPaise,
+        displayAmount: numericAmount,
+        currency: cleanCurrency
+      });
+    }
+
+    // Built-in Razorpay UPI Sandbox Simulator (No Razorpay Account Needed)
+    const sandboxOrderId = `order_sim_${crypto.randomBytes(6).toString('hex')}`;
+    saveLocalBackup('payments.json', {
+      payment_id: sandboxOrderId,
+      razorpay_order_id: sandboxOrderId,
+      order_id: cleanOrderId,
+      restaurant_id: req.restaurantId,
+      amount: numericAmount,
+      amount_paise: amountPaise,
+      currency: cleanCurrency,
+      payment_method: sanitizeString(paymentMethod || 'upi', 30),
+      provider: 'razorpay_upi_sandbox',
+      status: 'pending_payment',
+      customer_name: sanitizeString(customerName || '', 80),
+      customer_email: sanitizeString(customerEmail || '', 120),
+      customer_phone: sanitizeString(customerPhone || '', 30),
+      created_at: new Date().toISOString()
+    });
+
+    return res.json({
+      success: true,
+      mode: 'sandbox',
+      keyId: null,
+      razorpayOrderId: sandboxOrderId,
+      orderId: cleanOrderId,
+      amount: amountPaise,
+      displayAmount: numericAmount,
+      currency: cleanCurrency,
+      merchantName: 'Maison Aurelia',
+      merchantVpa: 'maisonaurelia@razorpay',
+      upiUri: `upi://pay?pa=maisonaurelia@razorpay&pn=Maison%20Aurelia&tr=${encodeURIComponent(cleanOrderId)}&am=${numericAmount}&cu=${cleanCurrency}`
+    });
+  } catch (err) {
+    console.error('Razorpay order creation error:', err);
+    res.status(500).json({ error: 'Unable to initialize payment gateway.' });
+  }
+});
+
+// Razorpay UPI / Card Verification (HMAC-SHA256 for Official Razorpay OR Server-Verified Sandbox)
+app.post('/api/payments/razorpay/verify', async (req, res) => {
+  try {
+    const {
+      orderId,
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      mode,
+      outcome,
+      upiId
+    } = req.body;
+
+    if (!orderId || !razorpay_order_id) {
+      return res.status(400).json({ error: 'Order ID and Razorpay order reference required.' });
+    }
+
+    const orderIdStr = sanitizeString(orderId, 50);
+    const rzpKeySecret = process.env.RAZORPAY_KEY_SECRET || '';
+
+    if (mode === 'razorpay' || (rzpKeySecret && !String(razorpay_order_id).startsWith('order_sim_'))) {
+      if (!rzpKeySecret || !razorpay_payment_id || !razorpay_signature) {
+        return res.status(400).json({ error: 'Missing Razorpay payment signature.' });
+      }
+      const expected = crypto
+        .createHmac('sha256', rzpKeySecret)
+        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+        .digest('hex');
+
+      const sigBuf = Buffer.from(String(razorpay_signature));
+      const expBuf = Buffer.from(expected);
+      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+        return res.status(400).json({ error: 'Invalid payment signature. Verification failed.' });
+      }
+
+      await markOrderPaymentPaid(orderIdStr, razorpay_order_id, razorpay_payment_id, {
+        razorpay_order_id,
+        razorpay_payment_id,
+        provider: 'razorpay'
+      });
+
+      return res.json({
+        success: true,
+        verified: true,
+        mode: 'razorpay',
+        orderId: orderIdStr,
+        status: 'paid_verified',
+        transactionRef: razorpay_payment_id
+      });
+    }
+
+    // Sandbox verification: check that the server actually issued this sandbox order
+    const paymentsList = readLocalBackup('payments.json');
+    const intent = paymentsList.find(
+      p => p.razorpay_order_id === String(razorpay_order_id) && p.order_id === orderIdStr
+    );
+    if (!intent) {
+      return res.status(404).json({ error: 'Sandbox payment session not found.' });
+    }
+
+    const cleanUpi = sanitizeString(upiId || 'success@razorpay', 80).toLowerCase();
+    if (outcome === 'failed' || cleanUpi === 'failure@razorpay') {
+      const updated = paymentsList.map(p =>
+        p.razorpay_order_id === String(razorpay_order_id)
+          ? { ...p, status: 'failed', failure_reason: 'Simulated UPI decline by user/VPA', updated_at: new Date().toISOString() }
+          : p
+      );
+      fs.writeFileSync(path.join(dataDir, 'payments.json'), JSON.stringify(updated, null, 2));
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        error: 'UPI transaction declined in test simulator. You can retry with success@razorpay.'
+      });
+    }
+
+    const simPaymentId = `pay_sim_${crypto.randomBytes(6).toString('hex')}`;
+    await markOrderPaymentPaid(orderIdStr, razorpay_order_id, simPaymentId, {
+      razorpay_order_id,
+      razorpay_payment_id: simPaymentId,
+      upi_vpa: cleanUpi,
+      provider: 'razorpay_upi_sandbox'
+    });
+
+    console.log(`💳 [Razorpay Sandbox] Verified UPI payment ${simPaymentId} for Order #${orderIdStr}`);
+    return res.json({
+      success: true,
+      verified: true,
+      mode: 'sandbox',
+      orderId: orderIdStr,
+      status: 'paid_verified',
+      transactionRef: simPaymentId
+    });
+  } catch (err) {
+    console.error('Razorpay verification error:', err);
+    res.status(500).json({ error: 'Failed to verify Razorpay payment.' });
+  }
+});
+
 // Server-side Payment Verification Callback (Protected: requires Staff Auth OR Gateway Signature)
 app.post('/api/payments/verify', async (req, res) => {
   try {
-    const authHeader = req.headers.authorization || req.headers['x-staff-token'];
-    let token = null;
-    if (authHeader && authHeader.startsWith('Bearer ')) token = authHeader.substring(7).trim();
-    else if (typeof authHeader === 'string') token = authHeader.trim();
-
+    const token = extractBearerToken(req, 'x-staff-token');
     const staff = verifyStaffToken(token);
     const { orderId, paymentId, transactionRef, signature } = req.body;
 
@@ -826,48 +1368,8 @@ app.post('/api/payments/verify', async (req, res) => {
     }
 
     const orderIdStr = String(orderId);
-    let paymentsList = readLocalBackup('payments.json');
-    let paymentFound = false;
-
-    paymentsList = paymentsList.map(p => {
-      if (p.order_id === orderIdStr || p.payment_id === paymentId) {
-        paymentFound = true;
-        return {
-          ...p,
-          status: 'paid_verified',
-          transaction_ref: transactionRef || `TXN-${Date.now()}`,
-          verified_at: new Date().toISOString()
-        };
-      }
-      return p;
-    });
-
-    if (!paymentFound) {
-      paymentsList.unshift({
-        payment_id: paymentId || `PAY-${Date.now()}`,
-        order_id: orderIdStr,
-        status: 'paid_verified',
-        transaction_ref: transactionRef || `TXN-${Date.now()}`,
-        verified_at: new Date().toISOString()
-      });
-    }
-
-    fs.writeFileSync(path.join(dataDir, 'payments.json'), JSON.stringify(paymentsList, null, 2));
-
-    // Update order payment_status in orders.json
-    let ordersList = readLocalBackup('orders.json');
-    ordersList = ordersList.map(ord => {
-      if (String(ord.id) === orderIdStr) {
-        return { ...ord, payment_status: 'paid_verified' };
-      }
-      return ord;
-    });
-    fs.writeFileSync(path.join(dataDir, 'orders.json'), JSON.stringify(ordersList, null, 2));
-
-    // Attempt Supabase update
-    try {
-      await supabase.from('orders').update({ payment_status: 'paid_verified' }).eq('id', orderIdStr);
-    } catch (e) {}
+    const finalRef = transactionRef || `TXN-${Date.now()}`;
+    await markOrderPaymentPaid(orderIdStr, paymentId, finalRef);
 
     console.log(`💳 [Payment] Verified payment for Order #${orderIdStr}`);
     res.json({
@@ -875,7 +1377,7 @@ app.post('/api/payments/verify', async (req, res) => {
       verified: true,
       orderId: orderIdStr,
       status: 'paid_verified',
-      transactionRef: transactionRef || `TXN-${Date.now()}`
+      transactionRef: finalRef
     });
   } catch (err) {
     res.status(500).json({ error: 'Failed to verify payment' });
