@@ -69,7 +69,7 @@ export default function Navbar({
               <span className="translate-y-[-1px]">A</span>
             </div>
             <div className="flex flex-col">
-              <span className="font-cinzel text-xl sm:text-2xl font-bold tracking-wider text-forest-950 group-hover:text-amber-800 transition">
+              <span className="font-cinzel text-base sm:text-2xl font-bold tracking-wider text-forest-950 group-hover:text-amber-800 transition truncate">
                 MAISON AURELIA
               </span>
               <span className="text-[10px] tracking-widest uppercase font-semibold text-amber-700">
@@ -182,7 +182,7 @@ export default function Navbar({
                       }
                     }}
                     autoFocus
-                    className="w-32 sm:w-48 text-xs sm:text-sm bg-transparent outline-none text-stone-800"
+                    className="w-24 sm:w-48 text-xs sm:text-sm bg-transparent outline-none text-stone-800"
                   />
                   <button 
                     onClick={() => { setShowSearchInput(false); setSearchQuery(''); }}

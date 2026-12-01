@@ -192,25 +192,25 @@ export default function LandingPage({
       {/* =========================================================================
           FLOATING PILL NAVBAR
          ========================================================================= */}
-      <header className="sticky top-0 z-50 pt-3 sm:pt-4 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-50 pt-3 sm:pt-4 px-3 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
           
           {/* Brand Logo with Table Française tag */}
           <button 
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group select-none text-left"
+            className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none text-left min-w-0 flex-shrink"
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#162B1E] border border-[#E8DCC4]/30 flex items-center justify-center text-[#E8DCC4] shadow-md group-hover:scale-105 transition-transform duration-300">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 text-[#E8DCC4]">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#162B1E] border border-[#E8DCC4]/30 flex items-center justify-center text-[#E8DCC4] shadow-md group-hover:scale-105 transition-transform duration-300 flex-shrink-0">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 sm:w-5 sm:h-5 text-[#E8DCC4]">
                 <path d="M7 20h10" />
                 <path d="M10 20c0-4.5 1.5-8 5-11" />
                 <path d="M12 9c2-3 5-4 7-4 0 3-1 6-4 7" />
                 <path d="M12 14c-2-2-4-2.5-6-2.5 0 2.5 1.5 4.5 3.5 5.5" />
               </svg>
             </div>
-            <div className="flex flex-col">
-              <span className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[#E8DCC4]">
+            <div className="flex flex-col min-w-0">
+              <span className="font-serif text-base sm:text-xl font-bold tracking-tight text-[#E8DCC4] truncate">
                 maison aurelia.
               </span>
               <span className="text-[9px] uppercase tracking-[0.2em] font-semibold text-[#E8DCC4]/60 hidden sm:block">
@@ -288,15 +288,17 @@ export default function LandingPage({
           </nav>
 
           {/* Right Action Buttons */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
             {onOpenAdmin && (
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[#E8DCC4]/80 hover:text-[#E8DCC4] bg-[#162D1F]/70 hover:bg-[#162D1F] border border-[#E8DCC4]/20 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-medium text-[#E8DCC4]/80 hover:text-[#E8DCC4] bg-[#162D1F]/70 hover:bg-[#162D1F] border border-[#E8DCC4]/20 transition cursor-pointer whitespace-nowrap"
                 title="Staff Operations & Management"
+                aria-label="Staff Operations & Management"
               >
-                <span>🔒 Staff</span>
+                <span>🔒</span>
+                <span className="hidden sm:inline">Staff</span>
               </button>
             )}
 
@@ -304,7 +306,7 @@ export default function LandingPage({
               <button
                 type="button"
                 onClick={() => onOpenOrders(reservations.length > 0 ? 'reservations' : 'orders')}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#E8DCC4]/20 hover:bg-[#E8DCC4] text-[#E8DCC4] hover:text-[#1F3D2B] border border-[#E8DCC4]/30 transition-all cursor-pointer"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#E8DCC4]/20 hover:bg-[#E8DCC4] text-[#E8DCC4] hover:text-[#1F3D2B] border border-[#E8DCC4]/30 transition-all cursor-pointer whitespace-nowrap"
                 title="View your active reservations and orders"
               >
                 <Calendar size={12} />
@@ -317,19 +319,20 @@ export default function LandingPage({
                 <button
                   type="button"
                   onClick={onLogoutCustomer}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#E8DCC4] bg-[#244732] hover:bg-[#162D1F] border border-[#E8DCC4]/30 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-[#E8DCC4] bg-[#244732] hover:bg-[#162D1F] border border-[#E8DCC4]/30 transition cursor-pointer whitespace-nowrap"
                   title="Signed in — click to sign out"
                 >
-                  <span>Hi, {customerUser.name.split(' ')[0]}</span>
-                  <span className="text-[10px] opacity-70">Sign out</span>
+                  <span className="max-w-[70px] sm:max-w-none truncate">Hi, {customerUser.name.split(' ')[0]}</span>
+                  <span className="hidden sm:inline text-[10px] opacity-70">Sign out</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => onOpenAuth('signup')}
-                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#E8DCC4] bg-[#162D1F]/80 hover:bg-[#E8DCC4] hover:text-[#1F3D2B] border border-[#E8DCC4]/30 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-[#E8DCC4] bg-[#162D1F]/80 hover:bg-[#E8DCC4] hover:text-[#1F3D2B] border border-[#E8DCC4]/30 transition cursor-pointer whitespace-nowrap"
                 >
-                  <span>Sign In / Join</span>
+                  <span className="sm:hidden">Sign In</span>
+                  <span className="hidden sm:inline">Sign In / Join</span>
                 </button>
               )
             )}
@@ -337,7 +340,7 @@ export default function LandingPage({
             <button
               type="button"
               onClick={onOpenReservation}
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full border border-[#E8DCC4]/40 text-[#E8DCC4] hover:bg-[#E8DCC4] hover:text-[#1F3D2B] font-semibold text-xs transition-all duration-300 cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full border border-[#E8DCC4]/40 text-[#E8DCC4] hover:bg-[#E8DCC4] hover:text-[#1F3D2B] font-semibold text-xs transition-all duration-300 cursor-pointer whitespace-nowrap"
             >
               <span>Reserve table</span>
               <ArrowUpRight size={13} aria-hidden="true" />
@@ -347,9 +350,10 @@ export default function LandingPage({
             <button
               type="button"
               onClick={() => onEnterApp('dashboard')}
-              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-xs tracking-wide shadow-md hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-3 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#E8DCC4] text-[#1F3D2B] font-bold text-[11px] sm:text-xs tracking-wide shadow-md hover:bg-[#F5EFE3] hover:scale-105 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
-              <span>Dining Portal</span>
+              <span className="sm:hidden">Portal</span>
+              <span className="hidden sm:inline">Dining Portal</span>
               <ArrowRight size={13} aria-hidden="true" />
             </button>
           </div>
