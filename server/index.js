@@ -794,7 +794,10 @@ app.post('/api/customer/auth/login', async (req, res) => {
           password: rawPassword
         });
         if (sbErr || !sbLogin?.user) {
-          return res.status(401).json({ error: 'Invalid email or password.' });
+          const msg = sbErr?.message?.toLowerCase().includes('confirm')
+            ? 'Please confirm your email via the link in your inbox (or disable "Confirm email" in Supabase Auth settings).'
+            : 'Invalid email or password.';
+          return res.status(401).json({ error: msg });
         }
         const meta = sbLogin.user.user_metadata || {};
         const salt = crypto.randomBytes(16).toString('hex');
