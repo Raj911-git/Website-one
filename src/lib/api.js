@@ -139,39 +139,29 @@ export async function syncCustomerFavorites(favorites) {
 }
 
 export async function submitOrderToBackend(orderData) {
-  try {
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(orderData)
-    });
-    if (res.ok) {
-      const result = await res.json();
-      return result;
-    }
-    throw new Error(`Server returned ${res.status}`);
-  } catch (err) {
-    console.warn('[API] Backend call fallback to direct Supabase sync:', err);
-    return await createOrderInSupabase(orderData);
+  const res = await fetch('/api/orders', {
+    method: 'POST',
+    headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(orderData)
+  });
+  const result = await res.json();
+  if (!res.ok) {
+    throw new Error(result.error || `Order failed (${res.status})`);
   }
+  return result;
 }
 
 export async function submitReservationToBackend(reservationData) {
-  try {
-    const res = await fetch('/api/reservations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(reservationData)
-    });
-    if (res.ok) {
-      const result = await res.json();
-      return result;
-    }
-    throw new Error(`Server returned ${res.status}`);
-  } catch (err) {
-    console.warn('[API] Reservation backend fallback to direct Supabase sync:', err);
-    return await createReservationInSupabase(reservationData);
+  const res = await fetch('/api/reservations', {
+    method: 'POST',
+    headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(reservationData)
+  });
+  const result = await res.json();
+  if (!res.ok) {
+    throw new Error(result.error || `Reservation failed (${res.status})`);
   }
+  return result;
 }
 
 export async function submitReviewToBackend(reviewData) {
@@ -310,8 +300,54 @@ export async function submitContactToBackend(contactData) {
 }
 
 // =========================================================================
+// CUSTOMER-SCOPED ORDERS & RESERVATIONS (Strictly Authenticated Per-User)
+// =========================================================================
+export async function fetchMyOrdersFromBackend() {
+  const token = getCustomerToken();
+  if (!token) return [];
+  try {
+    const res = await fetch('/api/customer/orders', {
+      headers: getCustomerAuthHeaders()
+    });
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return [];
+}
+
+export async function fetchMyReservationsFromBackend() {
+  const token = getCustomerToken();
+  if (!token) return [];
+  try {
+    const res = await fetch('/api/customer/reservations', {
+      headers: getCustomerAuthHeaders()
+    });
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return [];
+}
+
+export async function deleteMyOrderFromBackend(orderId) {
+  const token = getCustomerToken();
+  if (!token) return { success: false };
+  const res = await fetch(`/api/customer/orders/${encodeURIComponent(orderId)}`, {
+    method: 'DELETE',
+    headers: getCustomerAuthHeaders()
+  });
+  return await res.json();
+}
+
+export async function deleteMyReservationFromBackend(resId) {
+  const token = getCustomerToken();
+  if (!token) return { success: false };
+  const res = await fetch(`/api/customer/reservations/${encodeURIComponent(resId)}`, {
+    method: 'DELETE',
+    headers: getCustomerAuthHeaders()
+  });
+  return await res.json();
+}
+
+// =========================================================================
 // ADMIN API CLIENT (Fetch Inquiries, Update Status, Toggle Sold Out)
-// Works seamlessly on Local Express AND on Hosted Vercel via Supabase!
 // =========================================================================
 
 export async function fetchOrdersFromBackend() {
@@ -321,19 +357,6 @@ export async function fetchOrdersFromBackend() {
     });
     if (res.ok) return await res.json();
   } catch (e) {}
-
-  // Direct Supabase fallback (Active on Vercel deployment!)
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('orders')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (!error && Array.isArray(data)) return data;
-    } catch (err) {
-      console.warn('[Supabase Fallback] Error fetching orders:', err);
-    }
-  }
   return [];
 }
 
@@ -344,19 +367,6 @@ export async function fetchReservationsFromBackend() {
     });
     if (res.ok) return await res.json();
   } catch (e) {}
-
-  // Direct Supabase fallback (Active on Vercel deployment!)
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('reservations')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (!error && Array.isArray(data)) return data;
-    } catch (err) {
-      console.warn('[Supabase Fallback] Error fetching reservations:', err);
-    }
-  }
   return [];
 }
 
@@ -568,7 +578,7 @@ export async function verifyPaymentOnBackend(verificationData) {
 export async function createRazorpayOrder(paymentData) {
   const res = await fetch('/api/payments/razorpay/create-order', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(paymentData)
   });
   const data = await res.json();
@@ -581,7 +591,7 @@ export async function createRazorpayOrder(paymentData) {
 export async function verifyRazorpayPayment(verificationData) {
   const res = await fetch('/api/payments/razorpay/verify', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getCustomerAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(verificationData)
   });
   const data = await res.json();

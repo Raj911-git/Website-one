@@ -946,7 +946,7 @@ app.post('/api/customer/profile', requireStaffAuth, async (req, res) => {
     res.status(500).json({ error: 'Failed to save customer profile' });
   }
 });
-app.post('/api/orders', async (req, res) => {
+app.post('/api/orders', requireCustomerAuth, async (req, res) => {
   try {
     const clientIp = getClientIp(req);
     if (!checkRateLimit(`order_${clientIp}`, 20, 60000)) {
@@ -978,9 +978,9 @@ app.post('/api/orders', async (req, res) => {
       return `${qty}x ${name} (₹${total > 0 ? total : price})`;
     }).join(' · ');
 
-    const cleanCustomerName = sanitizeString(orderData.customerName, 80);
-    const cleanCustomerPhone = sanitizeString(orderData.customerPhone, 30);
-    const cleanCustomerEmail = orderData.customerEmail ? sanitizeString(orderData.customerEmail, 100) : null;
+    const cleanCustomerName = sanitizeString(orderData.customerName || req.customerUser.name, 80);
+    const cleanCustomerPhone = sanitizeString(orderData.customerPhone || req.customerUser.phone, 30);
+    const cleanCustomerEmail = sanitizeString(req.customerUser.email || orderData.customerEmail || '', 100).toLowerCase() || null;
     const cleanSpecialInstructions = orderData.specialInstructions ? sanitizeString(orderData.specialInstructions, 300) : null;
 
     const subtotal = Math.max(0, Number(orderData.subtotal || 0));
@@ -994,7 +994,7 @@ app.post('/api/orders', async (req, res) => {
       ? 'pay_on_arrival' 
       : (orderData.paymentStatus || 'pending_payment');
 
-    const newOrder = {
+    const supabaseOrderRow = {
       id: orderId,
       restaurant_id: req.body.restaurant_id || req.restaurantId,
       customer_name: cleanCustomerName,
@@ -1015,13 +1015,18 @@ app.post('/api/orders', async (req, res) => {
       status: sanitizeString(orderData.status || 'Preparing in Kitchen', 40)
     };
 
-    // Save immediate local backup
+    const newOrder = {
+      ...supabaseOrderRow,
+      customer_id: req.customerUser.id
+    };
+
+    // Save immediate local backup (with verified customer_id ownership)
     saveLocalBackup('orders.json', newOrder);
 
     // Sync to Supabase (ONLY ONCE)
     const { data, error } = await supabase
       .from('orders')
-      .insert([newOrder])
+      .insert([supabaseOrderRow])
       .select()
       .single();
 
@@ -1384,18 +1389,150 @@ app.post('/api/payments/verify', async (req, res) => {
   }
 });
 
-// Get Payment Details for an Order
+// Get Payment Details for an Order (Staff or Owning Customer Only)
 app.get('/api/payments/:orderId', (req, res) => {
   try {
+    const staffToken = extractBearerToken(req, 'x-staff-token');
+    const staff = verifyStaffToken(staffToken);
+    const custToken = extractBearerToken(req, 'x-customer-token');
+    const customer = verifyCustomerToken(custToken);
+
+    if (!staff && !customer) {
+      return res.status(401).json({ error: 'Authentication required to view payment details.' });
+    }
+
     const { orderId } = req.params;
     const paymentsList = readLocalBackup('payments.json');
     const payment = paymentsList.find(p => p.order_id === String(orderId));
     if (!payment) {
       return res.json({ success: true, payment: { order_id: orderId, status: 'pay_on_arrival' } });
     }
+
+    if (!staff && customer) {
+      const ownsPayment = (payment.customer_email && payment.customer_email.toLowerCase() === customer.email.toLowerCase());
+      if (!ownsPayment) {
+        return res.status(403).json({ error: 'Forbidden: You may only view your own payment records.' });
+      }
+    }
+
     res.json({ success: true, payment });
   } catch (err) {
     res.status(500).json({ error: 'Failed to retrieve payment record' });
+  }
+});
+
+// =========================================================================
+// CUSTOMER-SCOPED ORDERS & RESERVATIONS (Strict Per-User Isolation)
+// =========================================================================
+function isOwnedByCustomer(record, customer) {
+  if (!record || !customer) return false;
+  if (record.customer_id && String(record.customer_id) === String(customer.id)) return true;
+  const recEmail = (record.customer_email || record.guest_email || '').toLowerCase().trim();
+  const custEmail = (customer.email || '').toLowerCase().trim();
+  return Boolean(!record.customer_id && recEmail && custEmail && recEmail === custEmail);
+}
+
+app.get('/api/customer/orders', requireCustomerAuth, async (req, res) => {
+  try {
+    const statusMap = getStatusMap();
+    const deletedList = getDeletedOrders();
+    const localOrders = readLocalBackup('orders.json');
+    const mineMap = new Map();
+
+    localOrders.forEach(o => {
+      if (!o || !o.id) return;
+      const idStr = String(o.id);
+      if (deletedList.includes(idStr)) return;
+      if (!isOwnedByCustomer(o, req.customerUser)) return;
+      mineMap.set(idStr, { ...o, status: statusMap[idStr] || o.status || 'Pending Approval' });
+    });
+
+    try {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*')
+        .eq('customer_email', req.customerUser.email)
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        data.forEach(supaO => {
+          if (!supaO || !supaO.id) return;
+          const idStr = String(supaO.id);
+          if (deletedList.includes(idStr)) return;
+          const local = mineMap.get(idStr) || {};
+          mineMap.set(idStr, { ...supaO, ...local, status: statusMap[idStr] || local.status || supaO.status });
+        });
+      }
+    } catch (e) {}
+
+    return res.json(Array.from(mineMap.values()));
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to retrieve your orders.' });
+  }
+});
+
+app.get('/api/customer/reservations', requireCustomerAuth, async (req, res) => {
+  try {
+    const resStatusMap = getResStatusMap();
+    const deletedList = getDeletedRes();
+    const localRes = readLocalBackup('reservations.json');
+    const mine = [];
+
+    localRes.forEach((r, idx) => {
+      if (!r) return;
+      const assignedId = String(r.id || `RES-${1000 + idx}`);
+      const phoneKey = r.guest_phone ? `${r.guest_phone}_${r.reservation_date || ''}_${r.time_slot || ''}` : '';
+      if (deletedList.includes(assignedId) || (phoneKey && deletedList.includes(phoneKey))) return;
+      if (!isOwnedByCustomer(r, req.customerUser)) return;
+      const effectiveStatus = resStatusMap[assignedId] || (phoneKey && resStatusMap[phoneKey]) || r.status || 'Pending Approval';
+      mine.push({ ...r, id: assignedId, status: effectiveStatus });
+    });
+
+    return res.json(mine);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to retrieve your reservations.' });
+  }
+});
+
+app.delete('/api/customer/orders/:id', requireCustomerAuth, async (req, res) => {
+  try {
+    const orderIdStr = String(req.params.id);
+    const localOrders = readLocalBackup('orders.json');
+    const target = localOrders.find(o => String(o.id) === orderIdStr);
+    if (!target) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    if (!isOwnedByCustomer(target, req.customerUser)) {
+      return res.status(403).json({ error: 'Forbidden: You can only delete your own orders.' });
+    }
+    addDeletedOrder(orderIdStr);
+    const filtered = localOrders.filter(o => String(o.id) !== orderIdStr);
+    fs.writeFileSync(path.join(dataDir, 'orders.json'), JSON.stringify(filtered, null, 2));
+    try { await supabase.from('orders').delete().eq('id', orderIdStr); } catch (e) {}
+    return res.json({ success: true, message: 'Order deleted.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete order.' });
+  }
+});
+
+app.delete('/api/customer/reservations/:id', requireCustomerAuth, async (req, res) => {
+  try {
+    const resIdStr = String(req.params.id);
+    const localRes = readLocalBackup('reservations.json');
+    const target = localRes.find(r => String(r.id) === resIdStr);
+    if (!target) {
+      return res.status(404).json({ error: 'Reservation not found.' });
+    }
+    if (!isOwnedByCustomer(target, req.customerUser)) {
+      return res.status(403).json({ error: 'Forbidden: You can only delete your own reservations.' });
+    }
+    addDeletedRes(resIdStr);
+    const filtered = localRes.filter(r => String(r.id) !== resIdStr);
+    fs.writeFileSync(path.join(dataDir, 'reservations.json'), JSON.stringify(filtered, null, 2));
+    try { await supabase.from('reservations').delete().eq('id', resIdStr); } catch (e) {}
+    return res.json({ success: true, message: 'Reservation deleted.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete reservation.' });
   }
 });
 
@@ -1524,7 +1661,7 @@ app.get('/api/orders', requireStaffAuth, async (req, res) => {
 // =========================================================================
 // 3. TABLE RESERVATIONS ENDPOINT (Deduplication + Clean Formatting)
 // =========================================================================
-app.post('/api/reservations', async (req, res) => {
+app.post('/api/reservations', requireCustomerAuth, async (req, res) => {
   try {
     const clientIp = getClientIp(req);
     if (!checkRateLimit(`res_${clientIp}`, 20, 60000)) {
@@ -1532,13 +1669,15 @@ app.post('/api/reservations', async (req, res) => {
     }
 
     const { guestName, guestPhone, reservationDate, timeSlot, partySize, seatingArea, occasion, specialRequests, tableId, tableName } = req.body;
+    const resolvedName = guestName || req.customerUser.name;
+    const resolvedPhone = guestPhone || req.customerUser.phone;
 
-    if (!guestName || !guestPhone) {
+    if (!resolvedName || !resolvedPhone) {
       return res.status(400).json({ error: 'Guest name and phone number are required.' });
     }
 
-    const cleanGuestName = sanitizeString(guestName, 80);
-    const cleanGuestPhone = sanitizeString(guestPhone, 30);
+    const cleanGuestName = sanitizeString(resolvedName, 80);
+    const cleanGuestPhone = sanitizeString(resolvedPhone, 30);
 
     // Deduplication key: same guest phone + date + timeSlot within 3 seconds
     const dedupeKey = `res_${cleanGuestPhone}_${reservationDate}_${timeSlot}`;
@@ -1577,7 +1716,7 @@ app.post('/api/reservations', async (req, res) => {
       }
     }
 
-    const newReservation = {
+    const supabaseReservationRow = {
       id: 'RES-' + Math.floor(1000 + Math.random() * 9000),
       restaurant_id: req.body.restaurant_id || req.restaurantId,
       guest_name: cleanGuestName,
@@ -1592,6 +1731,12 @@ app.post('/api/reservations', async (req, res) => {
       status: sanitizeString(req.body.status || 'Pending Approval', 40)
     };
 
+    const newReservation = {
+      ...supabaseReservationRow,
+      customer_id: req.customerUser.id,
+      guest_email: req.customerUser.email
+    };
+
     saveLocalBackup('reservations.json', newReservation);
 
     // If specific table was reserved, update tables.json
@@ -1600,7 +1745,7 @@ app.post('/api/reservations', async (req, res) => {
         let tables = JSON.parse(fs.readFileSync(tablesPath, 'utf8'));
         tables = tables.map(t => {
           if (t.id === tableId) {
-            return { ...t, status: 'reserved', currentGuest: `${guestName.trim()} (${partySize || '2 Guests'})` };
+            return { ...t, status: 'reserved', currentGuest: `${cleanGuestName} (${partySize || '2 Guests'})` };
           }
           return t;
         });
@@ -1613,7 +1758,7 @@ app.post('/api/reservations', async (req, res) => {
     // Sync to Supabase (ONLY ONCE)
     const { data, error } = await supabase
       .from('reservations')
-      .insert([newReservation])
+      .insert([supabaseReservationRow])
       .select()
       .single();
 

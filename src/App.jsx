@@ -42,89 +42,45 @@ export default function App() {
   // Dishes state
   const [dishes, setDishes] = useState(DISHES);
 
-  // Favorites state: Persisted in localStorage so changes survive page refreshes
+  // Favorites state: Scoped per signed-in user (no hardcoded demo leak)
   const [favorites, setFavorites] = useState(() => {
     try {
-      const saved = localStorage.getItem('maison_favorites');
+      const saved = localStorage.getItem('maison_favorites_guest');
       if (saved) return JSON.parse(saved);
     } catch(e) {}
-    return [1, 2, 3, 4, 5, 6, 7];
+    return [];
   });
 
   // Cart state: items with id, name, price, prepTime, image, quantity
   const [cart, setCart] = useState([]);
 
   // Active navigation tab within the portal
-  const [activeTab, setActiveTab] = useState('favorites');
+  const [activeTab, setActiveTab] = useState('menu');
 
   // Search input state
   const [searchQuery, setSearchQuery] = useState('');
 
-  // User Profile for Guest / VIP Diner
+  // User Profile (blank Guest by default until customer signs up or signs in)
   const [userProfile, setUserProfile] = useState({
-    name: 'Elena Rostova',
-    email: 'elena.rostova@grandambience.com',
-    phone: '+91 9101414193',
-    tier: 'Imperial Gold',
-    points: 2450,
+    name: 'Guest Diner',
+    email: '',
+    phone: '',
+    tier: 'Guest Experience',
+    points: 0,
     avatar: null,
-    address: 'Suite 402, 74 Royal Promenade, Luxury Hotel District'
+    address: ''
   });
 
-  // Placed Orders history (includes order placement time & arrival time)
-  const [orders, setOrders] = useState([
-    {
-      orderId: 'MA-8092',
-      items: [
-        { id: 2, name: 'Slow Butter Curry', price: 360, quantity: 1, image: 'https://images.unsplash.com/photo-1588166524941-3bf61a9c41db?auto=format&fit=crop&w=400&q=80' },
-        { id: 12, name: 'Garlic Butter Chur Chur Naan', price: 85, quantity: 2, image: 'https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=400&q=80' }
-      ],
-      customerName: 'Elena Rostova',
-      customerPhone: '+91 9101414193',
-      orderType: 'takeaway',
-      orderDate: 'Today',
-      orderTime: '03:10 PM',
-      arrivalTime: '03:45 PM',
-      grandTotal: 556,
-      status: 'Kitchen Preparing (Ready at 03:45 PM)'
-    }
-  ]);
+  // Customer-specific Placed Orders history (populated strictly from authenticated backend)
+  const [orders, setOrders] = useState([]);
 
-  // Customer Table Reservations history (synced live with Admin Approvals/Declines)
-  const [customerReservations, setCustomerReservations] = useState(() => {
-    try {
-      const saved = localStorage.getItem('rk_customer_reservations');
-      const deletedList = JSON.parse(localStorage.getItem('rk_customer_deleted_res') || '[]');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return parsed
-          .map((r, i) => ({ ...r, id: r.id || `RES-${1000 + i}` }))
-          .filter(r => !deletedList.includes(String(r.id)));
-      }
-      if (deletedList.includes('RES-9577')) return [];
-    } catch(e) {}
-    return [
-      {
-        id: 'RES-9577',
-        guest_name: 'Alex Morgan',
-        guest_phone: '+91 9101414193',
-        reservation_date: '2026-11-26',
-        time_slot: '08:30 PM',
-        party_size: '2 Guests',
-        seating_area: 'Candlelight Courtyard',
-        table_id: 'T1',
-        table_name: 'Table 1 (Couple Candlelight)',
-        special_requests: 'Anniversary celebration with candlelight flowers',
-        status: 'Confirmed / Table Reserved'
-      }
-    ];
-  });
+  // Customer-specific Table Reservations history (populated strictly from authenticated backend)
+  const [customerReservations, setCustomerReservations] = useState([]);
 
   // Notifications
   const [notifications, setNotifications] = useState([
-    { id: 1, title: 'Sommelier Cellar Reserve Tasting Ready', body: 'The 3:00 PM grand pairing of 24K saffron biryani & vintage cellar reserve is ready at Maison Aurelia.', time: '10m ago' },
-    { id: 2, title: 'Concierge Order #MA-8092 Scheduled', body: 'Executive Chef has initiated preparation for your 03:45 PM arrival!', time: '15m ago' },
-    { id: 3, title: 'Imperial Gold 15% Privilege Perk', body: 'Use privilege code AURELIA15 at checkout to enjoy 15% off.', time: '1h ago' }
+    { id: 1, title: 'Welcome to Maison Aurelia', body: 'Create a free guest account to save favorites, earn loyalty points, and track live orders.', time: 'Just now' },
+    { id: 2, title: 'Imperial Privilege Offer', body: 'Use privilege code AURELIA15 at checkout to enjoy 15% off your order.', time: '1h ago' }
   ]);
 
   // Modals state
@@ -168,18 +124,18 @@ export default function App() {
 
   const handleAuthSuccess = (user, authMode) => {
     setCustomerUser(user);
-    setUserProfile(prev => ({
-      ...prev,
-      name: user.name || prev.name,
-      email: user.email || prev.email,
-      phone: user.phone || prev.phone,
-      address: user.address || prev.address,
+    setUserProfile({
+      name: user.name || 'Guest Diner',
+      email: user.email || '',
+      phone: user.phone || '',
+      address: user.address || '',
       tier: user.tier || 'Imperial Member',
-      points: user.points ?? 250
-    }));
+      points: user.points ?? 250,
+      avatar: null
+    });
     if (Array.isArray(user.favorites)) {
       setFavorites(user.favorites);
-      try { localStorage.setItem('maison_favorites', JSON.stringify(user.favorites)); } catch(e) {}
+      try { localStorage.setItem(`maison_favorites_${user.id}`, JSON.stringify(user.favorites)); } catch(e) {}
     }
     showToast(authMode === 'signup' ? `Welcome to Maison Aurelia, ${user.name}! (+250 pts)` : `Welcome back, ${user.name}!`);
   };
@@ -188,16 +144,27 @@ export default function App() {
     const api = await loadApi();
     api.setCustomerToken('');
     setCustomerUser(null);
+    setOrders([]);
+    setCustomerReservations([]);
+    setCart([]);
+    setFavorites([]);
+    try {
+      localStorage.removeItem('rk_customer_reservations');
+      localStorage.removeItem('rk_my_res_ids');
+      localStorage.removeItem('rk_my_booking_phones');
+      localStorage.removeItem('rk_customer_deleted_res');
+      localStorage.removeItem('maison_favorites');
+    } catch(e) {}
     setUserProfile({
       name: 'Guest Diner',
-      email: 'guest@maisonaurelia.com',
-      phone: '+91 9101414193',
+      email: '',
+      phone: '',
       tier: 'Guest Experience',
       points: 0,
       avatar: null,
-      address: '74 Royal Promenade, Luxury Hotel District'
+      address: ''
     });
-    showToast('Signed out of your guest account', 'info');
+    showToast('Signed out securely. Session data cleared.', 'info');
   };
 
   // Sync hash (#admin, #portal) and browser back/forward navigation
@@ -234,23 +201,29 @@ export default function App() {
       .catch(err => console.error('Failed to load sold out dishes:', err));
   }, [viewMode]);
 
-  // Sync customer orders from backend so approvals, cooking, declines, and ready statuses update live
+  // Sync customer orders strictly for the signed-in account
   const syncCustomerOrders = async () => {
     try {
       const api = await loadApi();
-      const liveOrders = await api.fetchOrdersFromBackend();
-      if (Array.isArray(liveOrders) && liveOrders.length > 0) {
+      if (!api.getCustomerToken()) {
+        setOrders([]);
+        return;
+      }
+      const liveOrders = await api.fetchMyOrdersFromBackend();
+      if (Array.isArray(liveOrders)) {
         const mapped = liveOrders.map(o => ({
           orderId: o.id || o.orderId,
           items: o.items,
-          customerName: o.customer_name || o.customerName || 'Elena Rostova',
-          customerPhone: o.customer_phone || o.customerPhone || '+91 9101414193',
-          customerEmail: o.customer_email || o.customerEmail || 'elena.rostova@grandambience.com',
+          customerName: o.customer_name || o.customerName || '',
+          customerPhone: o.customer_phone || o.customerPhone || '',
+          customerEmail: o.customer_email || o.customerEmail || '',
           orderType: o.order_type || o.orderType || 'takeaway',
           orderDate: o.order_date || o.orderDate || 'Today',
           orderTime: o.order_time || o.orderTime || '',
           arrivalTime: o.arrival_time || o.arrivalTime || '',
           grandTotal: o.grand_total || o.grandTotal || 0,
+          paymentMethod: o.payment_method || o.paymentMethod || 'counter',
+          paymentStatus: o.payment_status || o.paymentStatus || 'pay_on_arrival',
           status: o.status || 'Pending Approval'
         }));
         setOrders(mapped);
@@ -260,77 +233,17 @@ export default function App() {
     }
   };
 
-  // Sync customer reservations from backend so manager approvals & declines update in real-time
+  // Sync customer reservations strictly for the signed-in account
   const syncCustomerReservations = async () => {
     try {
       const api = await loadApi();
-      const liveRes = await api.fetchReservationsFromBackend();
-      let customerDeletedList = [];
-      try {
-        customerDeletedList = JSON.parse(localStorage.getItem('rk_customer_deleted_res') || '[]');
-      } catch(e) {}
-
-      let myIds = [];
-      let myPhones = [];
-      try {
-        myIds = JSON.parse(localStorage.getItem('rk_my_res_ids') || '[]');
-        myPhones = JSON.parse(localStorage.getItem('rk_my_booking_phones') || '[]');
-      } catch(e) {}
-      const userPhone = (userProfile.phone || '+91 9101414193').replace(/\s+/g, '');
-      if (userPhone && !myPhones.includes(userPhone)) myPhones.push(userPhone);
-
+      if (!api.getCustomerToken()) {
+        setCustomerReservations([]);
+        return;
+      }
+      const liveRes = await api.fetchMyReservationsFromBackend();
       if (Array.isArray(liveRes)) {
-        setCustomerReservations(prev => {
-          // Map of live reservations for quick status lookup
-          const liveMap = new Map();
-          liveRes.forEach((r, i) => {
-            const assignedId = String(r.id || `RES-${1000 + i}`);
-            const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
-            const phoneKey = `${rPhone}_${r.reservation_date || ''}_${r.time_slot || ''}`;
-            liveMap.set(assignedId, r);
-            if (phoneKey) liveMap.set(phoneKey, r);
-          });
-
-          // 1. Keep existing customer reservations and update their status from live backend if available
-          const updatedPrev = prev.map(p => {
-            const pid = String(p.id);
-            const pPhone = (p.guest_phone || p.guestPhone || '').replace(/\s+/g, '');
-            const phoneKey = `${pPhone}_${p.reservation_date || ''}_${p.time_slot || ''}`;
-            const liveMatch = liveMap.get(pid) || (phoneKey ? liveMap.get(phoneKey) : null);
-            if (liveMatch) {
-              return { ...p, ...liveMatch, status: liveMatch.status || p.status };
-            }
-            return p;
-          }).filter(r => {
-            const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
-            const idStr = String(r.id);
-            const phoneKey = `${rPhone}_${r.reservation_date || ''}_${r.time_slot || ''}`;
-            return !customerDeletedList.includes(idStr) && !customerDeletedList.includes(phoneKey);
-          });
-
-          // 2. Add any matching reservations from liveRes that match our phone or saved IDs
-          const existingIds = new Set(updatedPrev.map(p => String(p.id)));
-          liveRes.forEach((r, i) => {
-            const idStr = String(r.id || `RES-${1000 + i}`);
-            const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
-            const phoneKey = `${rPhone}_${r.reservation_date || ''}_${r.time_slot || ''}`;
-
-            if (customerDeletedList.includes(idStr) || customerDeletedList.includes(phoneKey)) {
-              return;
-            }
-
-            const isMine = myIds.includes(idStr) || myPhones.some(p => p && (rPhone.includes(p) || p.includes(rPhone)));
-            if (isMine && !existingIds.has(idStr)) {
-              updatedPrev.unshift({ ...r, id: idStr });
-              existingIds.add(idStr);
-            }
-          });
-
-          try {
-            localStorage.setItem('rk_customer_reservations', JSON.stringify(updatedPrev));
-          } catch(e) {}
-          return updatedPrev;
-        });
+        setCustomerReservations(liveRes.map((r, i) => ({ ...r, id: r.id || `RES-${1000 + i}` })));
       }
     } catch (err) {
       console.warn('Customer reservations sync notice:', err);
@@ -338,42 +251,19 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (viewMode === 'landing') return;
     syncCustomerOrders();
     syncCustomerReservations();
-    // Live poll every 8 seconds so customer immediately sees kitchen approvals or declines
+    if (!customerUser) return;
     const interval = setInterval(() => {
       syncCustomerOrders();
       syncCustomerReservations();
     }, 8000);
     return () => clearInterval(interval);
-  }, [viewMode]);
+  }, [viewMode, customerUser]);
 
   const handleReservationSuccess = (newRes) => {
-    try {
-      const myIds = JSON.parse(localStorage.getItem('rk_my_res_ids') || '[]');
-      if (newRes.id && !myIds.includes(String(newRes.id))) {
-        myIds.push(String(newRes.id));
-        localStorage.setItem('rk_my_res_ids', JSON.stringify(myIds));
-      }
-      const phone = (newRes.guest_phone || newRes.guestPhone || '').replace(/\s+/g, '');
-      if (phone) {
-        const myPhones = JSON.parse(localStorage.getItem('rk_my_booking_phones') || '[]');
-        if (!myPhones.includes(phone)) {
-          myPhones.push(phone);
-          localStorage.setItem('rk_my_booking_phones', JSON.stringify(myPhones));
-        }
-      }
-    } catch(e) {}
-
-    setCustomerReservations(prev => {
-      const updated = [newRes, ...prev.filter(r => String(r.id) !== String(newRes.id))];
-      try {
-        localStorage.setItem('rk_customer_reservations', JSON.stringify(updated));
-      } catch(e) {}
-      return updated;
-    });
-
+    setCustomerReservations(prev => [newRes, ...prev.filter(r => String(r.id) !== String(newRes.id))]);
+    syncCustomerReservations();
     setOrdersModalSubTab('reservations');
     showToast(`Table inquiry #${newRes.id || 'RES'} sent! Manager will review.`);
   };
@@ -382,54 +272,19 @@ export default function App() {
     setOrders(prev => prev.filter(o => String(o.orderId) !== String(orderId)));
     try {
       const api = await loadApi();
-      await api.deleteOrderFromBackend(orderId);
+      await api.deleteMyOrderFromBackend(orderId);
       showToast(`Order #${orderId} deleted from history`);
     } catch (err) {
       console.error('Failed to delete order:', err);
     }
   };
 
-  const handleDeleteCustomerReservation = async (resId, resObj = null) => {
+  const handleDeleteCustomerReservation = async (resId) => {
     const idStr = String(resId);
-    let deletedList = [];
-    try {
-      deletedList = JSON.parse(localStorage.getItem('rk_customer_deleted_res') || '[]');
-    } catch(e) {}
-    if (!deletedList.includes(idStr)) {
-      deletedList.push(idStr);
-    }
-    if (resObj && (resObj.guest_phone || resObj.guestPhone)) {
-      const p = (resObj.guest_phone || resObj.guestPhone).replace(/\s+/g, '');
-      const d = resObj.reservation_date || resObj.reservationDate || '';
-      const t = resObj.time_slot || resObj.timeSlot || '';
-      deletedList.push(`${p}_${d}_${t}`);
-    }
-    try {
-      localStorage.setItem('rk_customer_deleted_res', JSON.stringify(deletedList));
-    } catch(e) {}
-
-    setCustomerReservations(prev => {
-      const updated = prev.filter((r, idx) => {
-        const rid = String(r.id || `RES-${1000 + idx}`);
-        if (rid === idStr) return false;
-        if (resObj) {
-          const rPhone = (r.guest_phone || r.guestPhone || '').replace(/\s+/g, '');
-          const objPhone = (resObj.guest_phone || resObj.guestPhone || '').replace(/\s+/g, '');
-          const rSlot = r.time_slot || r.timeSlot || '';
-          const objSlot = resObj.time_slot || resObj.timeSlot || '';
-          if (rPhone && rPhone === objPhone && rSlot === objSlot) return false;
-        }
-        return true;
-      });
-      try {
-        localStorage.setItem('rk_customer_reservations', JSON.stringify(updated));
-      } catch(e) {}
-      return updated;
-    });
-
+    setCustomerReservations(prev => prev.filter((r, idx) => String(r.id || `RES-${1000 + idx}`) !== idStr));
     try {
       const api = await loadApi();
-      await api.deleteReservationFromBackend(resId, resObj);
+      await api.deleteMyReservationFromBackend(resId);
       showToast(`Reservation #${resId} deleted`);
     } catch (err) {
       console.error('Failed to delete reservation:', err);
@@ -467,8 +322,9 @@ export default function App() {
     const exists = favorites.includes(dishId);
     const updatedFavs = exists ? favorites.filter(id => id !== dishId) : [...favorites, dishId];
     setFavorites(updatedFavs);
+    const favKey = customerUser ? `maison_favorites_${customerUser.id}` : 'maison_favorites_guest';
     try {
-      localStorage.setItem('maison_favorites', JSON.stringify(updatedFavs));
+      localStorage.setItem(favKey, JSON.stringify(updatedFavs));
     } catch(e) {}
     if (customerUser) {
       loadApi().then(api => api.syncCustomerFavorites(updatedFavs)).catch(() => {});
@@ -910,6 +766,11 @@ export default function App() {
         isOpen={isReservationOpen}
         onClose={() => setIsReservationOpen(false)}
         userProfile={userProfile}
+        isAuthenticatedCustomer={Boolean(customerUser)}
+        onOpenAuth={() => {
+          setAuthModalMode('signup');
+          setIsAuthModalOpen(true);
+        }}
         onReservationSuccess={handleReservationSuccess}
         onViewReservations={() => {
           setIsReservationOpen(false);

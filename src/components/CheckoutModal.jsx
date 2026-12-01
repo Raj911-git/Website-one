@@ -80,10 +80,10 @@ export default function CheckoutModal({
   const thirtyMinsLater = new Date(now.getTime() + 30 * 60000);
   const defaultArrivalTime = formatTime(thirtyMinsLater);
 
-  // Form State
-  const [customerName, setCustomerName] = useState(userProfile.name || 'Alex Morgan');
-  const [customerPhone, setCustomerPhone] = useState(userProfile.phone || '+91 98765 43210');
-  const [customerEmail, setCustomerEmail] = useState(userProfile.email || 'alex.morgan@email.com');
+  // Form State (never pre-filled with demo user data)
+  const [customerName, setCustomerName] = useState(userProfile.name && userProfile.name !== 'Guest Diner' ? userProfile.name : '');
+  const [customerPhone, setCustomerPhone] = useState(userProfile.phone || '');
+  const [customerEmail, setCustomerEmail] = useState(userProfile.email || '');
   const [orderType, setOrderType] = useState('takeaway'); // 'takeaway' | 'dine-in' | 'delivery'
   
   // Specific requirements: Date, Ordered Time, and Customer Arrival Time at Restaurant
@@ -108,12 +108,12 @@ export default function CheckoutModal({
   const [pendingOrderData, setPendingOrderData] = useState(null);
   const [sandboxSession, setSandboxSession] = useState(null);
 
-  // Sync checkout guest details when user signs in or updates profile
+  // Sync checkout guest details when user signs in or logs out
   useEffect(() => {
     if (userProfile) {
-      if (userProfile.name) setCustomerName(userProfile.name);
-      if (userProfile.phone) setCustomerPhone(userProfile.phone);
-      if (userProfile.email) setCustomerEmail(userProfile.email);
+      setCustomerName(userProfile.name && userProfile.name !== 'Guest Diner' ? userProfile.name : '');
+      setCustomerPhone(userProfile.phone || '');
+      setCustomerEmail(userProfile.email || '');
     }
   }, [userProfile]);
 
@@ -162,6 +162,12 @@ export default function CheckoutModal({
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
     setPaymentError('');
+
+    if (!isAuthenticatedCustomer) {
+      setPaymentError('Please sign in or create an account so your order is saved to your personal history.');
+      if (onOpenAuth) onOpenAuth();
+      return;
+    }
 
     if (!customerName.trim() || !customerPhone.trim()) {
       setPaymentError("Please provide your name and phone number so the kitchen can confirm your order.");

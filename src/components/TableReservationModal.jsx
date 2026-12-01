@@ -4,14 +4,30 @@ import confetti from 'canvas-confetti';
 import { submitReservationToBackend, fetchTablesFromBackend } from '../lib/api';
 import { autoFormatTime } from '../utils/timeFormat';
 
-export default function TableReservationModal({ isOpen, onClose, userProfile, onReservationSuccess, onViewReservations }) {
+export default function TableReservationModal({
+  isOpen,
+  onClose,
+  userProfile,
+  onReservationSuccess,
+  onViewReservations,
+  isAuthenticatedCustomer = false,
+  onOpenAuth
+}) {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [timeSlot, setTimeSlot] = useState('07:30 PM');
   const [guests, setGuests] = useState('2 Guests (Couple Table)');
   const [seatingArea, setSeatingArea] = useState('Indoor Fine Dining');
   const [occasion, setOccasion] = useState('Casual Dinner');
-  const [contactName, setContactName] = useState(userProfile.name || 'Alex Morgan');
-  const [contactPhone, setContactPhone] = useState(userProfile.phone || '+91 9101414193');
+  const [contactName, setContactName] = useState(userProfile.name && userProfile.name !== 'Guest Diner' ? userProfile.name : '');
+  const [contactPhone, setContactPhone] = useState(userProfile.phone || '');
+  const [resError, setResError] = useState('');
+
+  useEffect(() => {
+    if (userProfile) {
+      setContactName(userProfile.name && userProfile.name !== 'Guest Diner' ? userProfile.name : '');
+      setContactPhone(userProfile.phone || '');
+    }
+  }, [userProfile]);
   const [specialRequests, setSpecialRequests] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [isCustomTime, setIsCustomTime] = useState(false);
@@ -79,6 +95,14 @@ export default function TableReservationModal({ isOpen, onClose, userProfile, on
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setResError('');
+
+    if (!isAuthenticatedCustomer) {
+      setResError('Please sign in or create an account so your reservation is saved to your personal bookings.');
+      if (onOpenAuth) onOpenAuth();
+      return;
+    }
+
     try {
       confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
     } catch(e) {}
@@ -107,19 +131,26 @@ export default function TableReservationModal({ isOpen, onClose, userProfile, on
       status: 'Pending Approval'
     };
 
-    // Submit ONLY ONCE through unified API client (which handles Supabase syncing)
-    const result = await submitReservationToBackend(reservationPayload);
-    const recordedRes = (result && result.reservation) ? result.reservation : {
-      ...reservationPayload,
-      id: 'RES-' + Math.floor(1000 + Math.random() * 9000),
-      status: 'Pending Approval'
-    };
+    try {
+      const result = await submitReservationToBackend(reservationPayload);
+      const recordedRes = (result && result.reservation) ? result.reservation : {
+        ...reservationPayload,
+        id: 'RES-' + Math.floor(1000 + Math.random() * 9000),
+        status: 'Pending Approval'
+      };
 
-    if (onReservationSuccess) {
-      onReservationSuccess(recordedRes);
+      try {
+        confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
+      } catch(e) {}
+
+      if (onReservationSuccess) {
+        onReservationSuccess(recordedRes);
+      }
+
+      setIsSuccess(true);
+    } catch (err) {
+      setResError(err.message || 'Unable to submit reservation. Please try again.');
     }
-
-    setIsSuccess(true);
   };
 
   return (
@@ -530,6 +561,28 @@ export default function TableReservationModal({ isOpen, onClose, userProfile, on
                 className="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 text-xs text-stone-800"
               />
             </div>
+
+            {!isAuthenticatedCustomer && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
+                <span>Sign in or create a free account to save & track your table reservation.</span>
+                {onOpenAuth && (
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className="px-3 py-1 rounded-full bg-[#1F3D2B] text-[#E8DCC4] font-bold text-[11px] cursor-pointer"
+                  >
+                    Sign In / Join →
+                  </button>
+                )}
+              </div>
+            )}
+
+            {resError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
+                <AlertCircle size={14} className="text-rose-600 flex-shrink-0" />
+                <span>{resError}</span>
+              </div>
+            )}
 
             <div className="pt-2 flex items-center justify-end gap-3">
               <button
